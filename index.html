@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#0b0f17" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="Trazon iTradeBot" />
-  <title>Trazon iTradeBot — Live Feed, Start/Stop & AI Scanner</title>
+  <meta name="apple-mobile-web-app-title" content="trazonbot" />
+  <title>trazonbot — Live TradingView Feed, Auto AI Scanner & MT5 Controller</title>
   <script>
     // Dynamically inject inline SVG app icon + PWA manifest so a single index.html file is installable on Android & iOS
     (function setupInlinePWA() {
@@ -22,7 +22,7 @@
         <rect x="28" y="28" width="456" height="456" rx="92" fill="none" stroke="url(#g)" stroke-width="18"/>
         <path d="M110 340 L205 245 L275 295 L402 165" fill="none" stroke="#10b981" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/>
         <polygon points="402,165 352,172 395,215" fill="#10b981"/>
-        <text x="256" y="425" font-family="system-ui,sans-serif" font-size="68" font-weight="800" fill="#e6edf7" text-anchor="middle">TRAZON</text>
+        <text x="256" y="425" font-family="system-ui,sans-serif" font-size="64" font-weight="800" fill="#e6edf7" text-anchor="middle">TRAZONBOT</text>
       </svg>`;
       const iconUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgIcon);
 
@@ -32,9 +32,9 @@
       document.head.appendChild(appleIcon);
 
       const manifest = {
-        name: 'Trazon iTradeBot',
-        short_name: 'TrazonBot',
-        description: 'Live MT5 Scalper Controller, Market Feed & AI Chart Scanner',
+        name: 'trazonbot',
+        short_name: 'trazonbot',
+        description: 'Live TradingView Chart, Screenshot-Free AI Scanner & MT5 Bi-Directional Scalper',
         start_url: './',
         scope: './',
         display: 'standalone',
@@ -52,6 +52,7 @@
       document.head.appendChild(manifestLink);
     })();
   </script>
+  <script type="text/javascript" src="https://s3.tradingview.com/tv.js"></script>
   <style>
     :root {
       --bg: #0b0f17;
@@ -66,9 +67,9 @@
       --amber: #f59e0b;
     }
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
-    body { margin: 0; background: var(--bg); color: var(--text); padding: 14px; max-width: 640px; margin-inline: auto; }
-    h1 { font-size: 1.15rem; margin: 0 0 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-    .badge { font-size: 0.75rem; padding: 4px 10px; border-radius: 999px; background: #1e293b; color: var(--green); border: 1px solid var(--border); white-space: nowrap; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 14px; max-width: 680px; margin-inline: auto; }
+    h1 { font-size: 1.18rem; margin: 0 0 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .badge { font-size: 0.74rem; padding: 4px 10px; border-radius: 999px; background: #1e293b; color: var(--green); border: 1px solid var(--border); white-space: nowrap; }
     .badge.stopped { color: var(--red); border-color: rgba(239, 68, 68, 0.45); }
     .badge.warn { color: var(--amber); border-color: rgba(245, 158, 11, 0.45); }
     .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 15px; margin-bottom: 14px; }
@@ -121,6 +122,42 @@
     .btn-amber { background: var(--amber); color: #1f1400; }
     .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
 
+    /* Live TradingView Container */
+    .tv-container {
+      width: 100%;
+      height: 360px;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: #070a10;
+      margin-top: 10px;
+    }
+
+    /* Live AI Pipeline Steps */
+    .pipeline-box {
+      background: #0d131e;
+      border: 1px solid #1f2c40;
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-top: 10px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      font-size: 0.76rem;
+    }
+    .pipe-step {
+      background: #121a28;
+      border-radius: 8px;
+      padding: 8px;
+      border: 1px solid #1e2b40;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px var(--green); flex-shrink: 0; }
+    .dot.busy { background: var(--amber); box-shadow: 0 0 8px var(--amber); }
+
     .signal-banner {
       background: #0e141f;
       border: 1px solid #26354d;
@@ -146,7 +183,7 @@
 
     .feed-log {
       margin-top: 10px;
-      max-height: 150px;
+      max-height: 145px;
       overflow-y: auto;
       background: #0a0f18;
       border: 1px solid #1c2638;
@@ -175,14 +212,14 @@
 </head>
 <body>
   <h1>
-    <span>Trazon iTradeBot</span>
+    <span>trazonbot</span>
     <span class="badge warn" id="statusBadge">Connecting...</span>
   </h1>
 
   <!-- Installable App Banner -->
   <div class="install-banner" id="installBanner">
     <div>
-      <strong style="font-size:0.9rem; display:block;">Install Trazon iTradeBot App</strong>
+      <strong style="font-size:0.9rem; display:block;">Install trazonbot App</strong>
       <span style="font-size:0.75rem; color:var(--muted);">Add to Home Screen for full-screen mobile control</span>
     </div>
     <button class="btn-blue" id="installAppBtn" onclick="triggerInstallApp()">Install App</button>
@@ -191,13 +228,19 @@
   <!-- Master Start / Stop Command Buttons + Account Telemetry -->
   <div class="card">
     <div class="card-title">
-      <span>Bot Power & Live Account Status</span>
+      <span>trazonbot Power & Live Account</span>
       <span class="badge" id="botStatePill">STATE: RUNNING</span>
     </div>
 
     <div class="cmd-bar">
       <button class="btn-cmd-start" id="btnStartBot" onclick="commandBotState(true)">▶ START BOT</button>
       <button class="btn-cmd-stop" id="btnStopBot" onclick="commandBotState(false)">■ STOP BOT</button>
+    </div>
+
+    <div class="pipeline-box">
+      <div class="pipe-step"><span>Detecting market</span><span class="dot" id="dotMarket"></span></div>
+      <div class="pipe-step"><span>Calibrating SL</span><span class="dot" id="dotSL"></span></div>
+      <div class="pipe-step"><span>AI scoring</span><span class="dot" id="dotAI"></span></div>
     </div>
 
     <div class="grid-2" style="margin-top: 12px;">
@@ -210,10 +253,96 @@
     <button class="btn-red" style="margin-top:10px;" onclick="panicClose()">CLOSE ALL OPEN TRADES NOW</button>
   </div>
 
+  <!-- Live TradingView Chart + Screenshot-Free AI Live Scanner -->
+  <div class="card">
+    <div class="card-title">
+      <span>Live TradingView Chart & AI Screen Scan</span>
+      <span class="badge" id="detectedSymbolBadge" style="color:#93c5fd;">XAUUSD</span>
+    </div>
+
+    <div class="grid-2">
+      <div>
+        <label>Market Pair (Live TradingView)</label>
+        <select id="tvSymbolSelect" onchange="onMarketPairChange()">
+          <option value="OANDA:XAUUSD">XAU/USD (Gold)</option>
+          <option value="BINANCE:BTCUSDT">BTC/USD (Bitcoin)</option>
+          <option value="BINANCE:ETHUSDT">ETH/USD (Ethereum)</option>
+          <option value="FX:EURUSD">EUR/USD</option>
+          <option value="FX:GBPUSD">GBP/USD</option>
+          <option value="TVC:USOIL">US Oil (WTI)</option>
+        </select>
+      </div>
+      <div>
+        <label>Chart Timeframe</label>
+        <select id="tfHint" onchange="onMarketPairChange()">
+          <option value="1">1 Minute (M1)</option>
+          <option value="5" selected>5 Minutes (M5)</option>
+          <option value="15">15 Minutes (M15)</option>
+          <option value="60">1 Hour (H1)</option>
+          <option value="240">4 Hours (H4)</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Live Interactive TradingView Chart Widget -->
+    <div class="tv-container" id="tvChartContainer"></div>
+
+    <!-- Zero-Screenshot AI Scanning Buttons -->
+    <button class="btn-blue" id="liveScanBtn" onclick="scanLiveMarketFeed()">⚡ AI Scan Live Chart Now (No Screenshot)</button>
+
+    <div class="grid-2">
+      <button class="btn-amber" id="screenCapBtn" onclick="scanViaScreenCapture()">📺 Capture Screen & Scan</button>
+      <label for="chartFile" style="margin:9px 0 0; display:flex; align-items:center; justify-content:center; padding:11px; border:1px solid var(--border); border-radius:10px; font-weight:700; font-size:0.86rem; color:var(--text); cursor:pointer; background:transparent;">📁 Upload Image (Optional)</label>
+      <input type="file" id="chartFile" accept="image/*" style="display:none;" onchange="handleFileSelect(event)" />
+    </div>
+
+    <div style="display:flex; align-items:center; justify-content:space-between; margin-top:10px; padding:8px 10px; background:var(--card2); border-radius:8px; border:1px solid #1d2738; font-size:0.8rem;">
+      <span>Auto AI Live Scan Loop (Every 30s while running)</span>
+      <input type="checkbox" id="autoScanToggle" style="width:18px; height:18px; margin:0;" onchange="toggleAutoLiveScan()" />
+    </div>
+
+    <!-- Visual Canvas Overlay (shown when Screen Capture or Image Upload is used) -->
+    <div class="canvas-wrap" id="canvasWrap">
+      <canvas id="chartCanvas"></canvas>
+    </div>
+
+    <div class="grid-2" id="levelToggleRow" style="display:none;">
+      <button class="btn-outline" id="toggleLinesBtn" onclick="toggleLevelOverlay()">Hide Drawn Levels</button>
+      <button class="btn-amber" onclick="redrawCurrentScan()">Redraw Levels</button>
+    </div>
+
+    <!-- AI Analysis Output -->
+    <div class="summary-box" id="summaryBox">
+      <div class="grid-3">
+        <div class="stat"><small>Instrument</small><strong id="resSymbol">—</strong></div>
+        <div class="stat"><small>Market Type</small><strong id="resMarketType">—</strong></div>
+        <div class="stat"><small>AI Bias Score</small><strong id="resBiasScore">—</strong></div>
+      </div>
+
+      <div class="bias-bar">
+        <div class="bias-bull" id="bullBar" style="width:50%"></div>
+        <div class="bias-bear" id="bearBar" style="width:50%"></div>
+      </div>
+      <div style="display:flex; justify-content:space-between; font-size:0.75rem; color:var(--muted);">
+        <span id="bullPctText">Bullish: 50%</span>
+        <span id="bearPctText">Bearish: 50%</span>
+      </div>
+
+      <div class="level-list" id="levelList"></div>
+      <div class="notes-text" id="notesText"></div>
+
+      <div class="grid-3" id="biasActions">
+        <button class="btn-outline" onclick="applyBias('AUTO')">AUTO (BUY+SELL)</button>
+        <button class="btn-green" onclick="applyBias('BUY_ONLY')">BUY ONLY</button>
+        <button class="btn-red" onclick="applyBias('SELL_ONLY')">SELL ONLY</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Live Market Feed & Real-Time Signal Monitor -->
   <div class="card">
     <div class="card-title">
-      <span>Live Market Feed & Signals</span>
+      <span>Live Market Ticks & MT5 Signal Feed</span>
       <span class="badge" id="feedSourceBadge" style="color:#93c5fd;">XAUUSD</span>
     </div>
 
@@ -228,22 +357,22 @@
         <div style="font-size:0.72rem; color:var(--muted);">Market Condition & Stream</div>
         <strong id="liveMarketCond" style="font-size:0.92rem;">Connecting to live market feed...</strong>
       </div>
-      <span class="signal-pill" id="liveSignalPill">WAIT / SCANNING</span>
+      <span class="signal-pill" id="liveSignalPill">SCANNING BUY & SELL</span>
     </div>
 
     <div class="feed-log" id="feedLog">
-      <div class="feed-row"><span style="color:var(--muted);">[System]</span><span>Initializing MT5 telemetry + live market price stream...</span></div>
+      <div class="feed-row"><span style="color:var(--muted);">[trazonbot]</span><span>Ready — TradingView chart + bi-directional Buy/Sell scanner active.</span></div>
     </div>
   </div>
 
   <!-- Remote EA Parameters -->
   <div class="card">
-    <div class="card-title"><span>Scalper Parameters (1M / 5M Burst)</span></div>
+    <div class="card-title"><span>Scalper Parameters (Short & Profitable Bursts)</span></div>
     <div class="grid-2">
       <div>
-        <label>Active Direction Filter</label>
+        <label>Active Direction Mode</label>
         <select id="aiBias">
-          <option value="AUTO">AUTO (1M + 5M)</option>
+          <option value="AUTO" selected>AUTO (ALL: BUY & SELL)</option>
           <option value="BUY_ONLY">BUY ONLY</option>
           <option value="SELL_ONLY">SELL ONLY</option>
         </select>
@@ -262,74 +391,7 @@
       </div>
     </div>
 
-    <button class="btn-green" onclick="saveControls(false)">Update Scalper Parameters</button>
-  </div>
-
-  <!-- AI Chart Scanner with Major Level Drawing -->
-  <div class="card">
-    <div class="card-title">
-      <span>AI Chart Scanner + Major Levels</span>
-      <span id="detectedSymbolBadge" class="badge" style="color:#93c5fd;">Symbol: Auto</span>
-    </div>
-
-    <label>Chart Screenshot (TradingView / MT5 / Vela)</label>
-    <input type="file" id="chartFile" accept="image/*" onchange="handleFileSelect(event)" />
-
-    <div class="grid-2">
-      <div>
-        <label>Pair / Instrument (Auto or Manual Override)</label>
-        <input type="text" id="manualSymbol" placeholder="Auto-detect or type e.g. XAUUSD, BTCUSD" onchange="onManualSymbolChange()" />
-      </div>
-      <div>
-        <label>Chart Timeframe Hint (Optional)</label>
-        <select id="tfHint">
-          <option value="Auto">Auto-detect</option>
-          <option value="M1">1 Minute (M1)</option>
-          <option value="M5">5 Minutes (M5)</option>
-          <option value="M15">15 Minutes (M15)</option>
-          <option value="H1">1 Hour (H1)</option>
-          <option value="H4">4 Hours (H4)</option>
-          <option value="D1">Daily (D1)</option>
-        </select>
-      </div>
-    </div>
-
-    <div class="canvas-wrap" id="canvasWrap">
-      <canvas id="chartCanvas"></canvas>
-    </div>
-
-    <div class="grid-2" id="levelToggleRow" style="display:none;">
-      <button class="btn-outline" id="toggleLinesBtn" onclick="toggleLevelOverlay()">Hide Drawn Levels</button>
-      <button class="btn-amber" onclick="redrawCurrentScan()">Redraw Levels</button>
-    </div>
-
-    <button class="btn-blue" id="scanBtn" onclick="scanChart()">Scan Chart, Market Type & Major Levels</button>
-
-    <div class="summary-box" id="summaryBox">
-      <div class="grid-3">
-        <div class="stat"><small>Instrument</small><strong id="resSymbol">—</strong></div>
-        <div class="stat"><small>Market Type</small><strong id="resMarketType">—</strong></div>
-        <div class="stat"><small>Bias Score</small><strong id="resBiasScore">—</strong></div>
-      </div>
-
-      <div class="bias-bar">
-        <div class="bias-bull" id="bullBar" style="width:50%"></div>
-        <div class="bias-bear" id="bearBar" style="width:50%"></div>
-      </div>
-      <div style="display:flex; justify-content:space-between; font-size:0.75rem; color:var(--muted);">
-        <span id="bullPctText">Bullish: 50%</span>
-        <span id="bearPctText">Bearish: 50%</span>
-      </div>
-
-      <div class="level-list" id="levelList"></div>
-      <div class="notes-text" id="notesText"></div>
-
-      <div class="grid-2" id="biasActions">
-        <button class="btn-green" onclick="applyBias('BUY_ONLY')">Start Bot: BUY ONLY</button>
-        <button class="btn-red" onclick="applyBias('SELL_ONLY')">Start Bot: SELL ONLY</button>
-      </div>
-      <button class="btn-outline" onclick="applyBias('AUTO')">Start Bot: AUTO (1M+5M)</button>
-    </div>
+    <button class="btn-green" onclick="saveControls(false)">Update trazonbot Parameters</button>
   </div>
 
   <!-- Connection Setup -->
@@ -338,21 +400,12 @@
     <label>Firebase Realtime DB Node URL</label>
     <input type="text" id="fbUrl" placeholder="https://trazonbot-default-rtdb.asia-southeast1.firebasedatabase.app/trazon_bot" />
     <label>Free Google AI Studio API Key (AQ. or AIza...)</label>
-    <input type="password" id="geminiKey" placeholder="AQ.Ab8R..." />
-    <label>Fallback Live Market Symbol (When MT5 PC is Offline)</label>
-    <select id="fallbackSymbol" onchange="onFallbackSymbolChange()">
-      <option value="BTCUSDT">BTC/USD (Live Stream)</option>
-      <option value="ETHUSDT">ETH/USD (Live Stream)</option>
-      <option value="PAXGUSDT">XAU/USD Gold (Live Stream)</option>
-      <option value="EURUSDT">EUR/USD (Live Stream)</option>
-      <option value="GBPUSDT">GBP/USD (Live Stream)</option>
-    </select>
+    <input type="password" id="geminiKey" placeholder="AQ.Ab8R... or AIzaSy..." />
     <button class="btn-outline" onclick="saveConfig()">Save Keys</button>
   </div>
 
   <script>
     const DEFAULT_FB_URL = 'https://trazonbot-default-rtdb.asia-southeast1.firebasedatabase.app/trazon_bot';
-    // Ordered list of Gemini Vision models to automatically fail over if one hits a temporary high-demand spike
     const GEMINI_MODELS = [
       'gemini-3.5-flash-lite',
       'gemini-2.5-flash-lite',
@@ -362,21 +415,24 @@
     const $ = id => document.getElementById(id);
 
     let isBotRunning = true;
-    let lastAIBullPct = 65;
+    let lastAIBullPct = 50;
     let uploadedImg = new Image();
     let base64Image = '';
-    let mimeType = 'image/png';
+    let mimeType = 'image/jpeg';
     let lastLevels = [];
     let showOverlay = true;
     let lastLoggedSignal = '';
     let deferredInstallPrompt = null;
     let mt5IsFresh = false;
-    let activeStreamSymbol = 'BTCUSDT';
+    let activeStreamSymbol = 'PAXGUSDT';
     let priceHistory = [];
     let liveSocket = null;
     let livePollTimer = null;
+    let autoScanTimer = null;
+    let latestLiveBid = 0;
+    let latestLiveAsk = 0;
 
-    // Register inline Service Worker so Chrome Android treats trazonbot.cc.cd as a full installable PWA
+    // Register inline Service Worker for PWA installability
     if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
       const swCode = `
         self.addEventListener('install', e => self.skipWaiting());
@@ -399,19 +455,17 @@
     window.addEventListener('appinstalled', () => {
       deferredInstallPrompt = null;
       $('installBanner').style.display = 'none';
-      appendFeedLog('App', 'Trazon iTradeBot installed to Home Screen!', '#10b981');
+      appendFeedLog('App', 'trazonbot installed to Home Screen!', '#10b981');
     });
 
     async function triggerInstallApp() {
       if (deferredInstallPrompt) {
         deferredInstallPrompt.prompt();
         const choice = await deferredInstallPrompt.userChoice;
-        if (choice.outcome === 'accepted') {
-          $('installBanner').style.display = 'none';
-        }
+        if (choice.outcome === 'accepted') $('installBanner').style.display = 'none';
         deferredInstallPrompt = null;
       } else {
-        alert('To install: tap your browser menu (⋮ or Share) and choose "Add to Home screen" or "Install app".');
+        alert('Tap your browser menu (⋮ or Share) and choose "Add to Home screen" or "Install app".');
       }
     }
 
@@ -438,9 +492,7 @@
       row.className = 'feed-row';
       row.innerHTML = `<span style="color:var(--muted);">[${escapeHtml(now)}] ${escapeHtml(tag)}</span><span style="color:${color}; font-weight:600;">${escapeHtml(message)}</span>`;
       log.prepend(row);
-      while (log.children.length > 25) {
-        log.removeChild(log.lastChild);
-      }
+      while (log.children.length > 25) log.removeChild(log.lastChild);
     }
 
     function updatePowerUI(running) {
@@ -470,58 +522,94 @@
       const savedUrl = localStorage.getItem('fbUrl');
       $('fbUrl').value = savedUrl !== null ? savedUrl : DEFAULT_FB_URL;
       $('geminiKey').value = localStorage.getItem('geminiKey') || '';
-      const savedSym = localStorage.getItem('fallbackSymbol') || 'BTCUSDT';
-      $('fallbackSymbol').value = savedSym;
-      activeStreamSymbol = savedSym;
+      const savedTv = localStorage.getItem('tvSymbolSelect') || 'OANDA:XAUUSD';
+      $('tvSymbolSelect').value = savedTv;
+      const savedTf = localStorage.getItem('tfHint') || '5';
+      $('tfHint').value = savedTf;
       updatePowerUI(true);
     }
 
     function saveConfig() {
-      const clean = getCleanFbUrl();
-      localStorage.setItem('fbUrl', clean);
+      localStorage.setItem('fbUrl', getCleanFbUrl());
       localStorage.setItem('geminiKey', $('geminiKey').value.trim());
-      localStorage.setItem('fallbackSymbol', $('fallbackSymbol').value);
-      appendFeedLog('Config', 'Saved Firebase, Gemini & Live Stream settings.', '#10b981');
+      localStorage.setItem('tvSymbolSelect', $('tvSymbolSelect').value);
+      localStorage.setItem('tfHint', $('tfHint').value);
+      appendFeedLog('Config', 'Saved Firebase & Gemini settings.', '#10b981');
       pollTelemetry();
-      startPublicMarketFeed($('fallbackSymbol').value);
     }
 
-    function mapInstrumentToStream(raw) {
-      const s = String(raw || '').toUpperCase().replace(/[^A-Z]/g, '');
-      if (s.includes('XAU') || s.includes('GOLD')) return 'PAXGUSDT';
-      if (s.includes('ETH')) return 'ETHUSDT';
-      if (s.includes('EUR')) return 'EURUSDT';
-      if (s.includes('GBP')) return 'GBPUSDT';
-      if (s.includes('BTC')) return 'BTCUSDT';
-      return $('fallbackSymbol').value || 'BTCUSDT';
+    function tvToBinanceStream(tvSym) {
+      if (tvSym.includes('XAU')) return 'PAXGUSDT';
+      if (tvSym.includes('BTC')) return 'BTCUSDT';
+      if (tvSym.includes('ETH')) return 'ETHUSDT';
+      if (tvSym.includes('EUR')) return 'EURUSDT';
+      if (tvSym.includes('GBP')) return 'GBPUSDT';
+      return 'PAXGUSDT';
     }
 
-    function formatDisplaySymbol(streamSym) {
-      if (streamSym === 'PAXGUSDT') return 'XAUUSD (LIVE)';
-      if (streamSym === 'BTCUSDT') return 'BTCUSD (LIVE)';
-      if (streamSym === 'ETHUSDT') return 'ETHUSD (LIVE)';
-      if (streamSym === 'EURUSDT') return 'EURUSD (LIVE)';
-      if (streamSym === 'GBPUSDT') return 'GBPUSD (LIVE)';
-      return streamSym;
+    function tvToShortName(tvSym) {
+      if (tvSym.includes('XAU')) return 'XAUUSD';
+      if (tvSym.includes('BTC')) return 'BTCUSD';
+      if (tvSym.includes('ETH')) return 'ETHUSD';
+      if (tvSym.includes('EUR')) return 'EURUSD';
+      if (tvSym.includes('GBP')) return 'GBPUSD';
+      if (tvSym.includes('USOIL')) return 'USOIL';
+      return tvSym.split(':').pop();
     }
 
-    function onFallbackSymbolChange() {
-      const sym = $('fallbackSymbol').value;
-      localStorage.setItem('fallbackSymbol', sym);
-      startPublicMarketFeed(sym);
+    function tfToBinanceInterval(tf) {
+      if (tf === '1') return '1m';
+      if (tf === '5') return '5m';
+      if (tf === '15') return '15m';
+      if (tf === '60') return '1h';
+      if (tf === '240') return '4h';
+      return '5m';
     }
 
-    function onManualSymbolChange() {
-      const val = $('manualSymbol').value.trim();
-      if (!val) return;
-      const mapped = mapInstrumentToStream(val);
-      $('fallbackSymbol').value = mapped;
-      localStorage.setItem('fallbackSymbol', mapped);
-      startPublicMarketFeed(mapped);
+    function renderTradingViewWidget() {
+      const container = $('tvChartContainer');
+      const symbol = $('tvSymbolSelect').value;
+      const interval = $('tfHint').value;
+      const shortSym = tvToShortName(symbol);
+      $('detectedSymbolBadge').textContent = shortSym;
+
+      container.innerHTML = '<div id="tv_chart_inner" style="width:100%;height:100%;"></div>';
+      if (typeof TradingView !== 'undefined') {
+        new TradingView.widget({
+          autosize: true,
+          symbol: symbol,
+          interval: interval,
+          timezone: 'Etc/UTC',
+          theme: 'dark',
+          style: '1',
+          locale: 'en',
+          toolbar_bg: '#0b0f17',
+          enable_publishing: false,
+          hide_top_toolbar: false,
+          hide_legend: false,
+          save_image: false,
+          container_id: 'tv_chart_inner',
+          studies: ['MASimple@tv-basicstudies', 'RSI@tv-basicstudies']
+        });
+      } else {
+        container.innerHTML = `<div style="padding:20px;color:var(--muted);text-align:center;">Live TradingView feed (${shortSym} • ${interval}m)</div>`;
+      }
+    }
+
+    function onMarketPairChange() {
+      const tvSym = $('tvSymbolSelect').value;
+      const tf = $('tfHint').value;
+      localStorage.setItem('tvSymbolSelect', tvSym);
+      localStorage.setItem('tfHint', tf);
+      renderTradingViewWidget();
+      const streamSym = tvToBinanceStream(tvSym);
+      startPublicMarketFeed(streamSym);
     }
 
     function updateFallbackMarketMetrics(streamSym, bid, ask) {
-      if (mt5IsFresh) return; // MT5 EA telemetry takes priority when online
+      latestLiveBid = bid;
+      latestLiveAsk = ask;
+      if (mt5IsFresh) return;
 
       const mid = (bid + ask) / 2;
       priceHistory.push(mid);
@@ -542,21 +630,21 @@
       const deltaPct = first > 0 ? ((mid - first) / first) * 100 : 0;
       const bullScore = Math.max(15, Math.min(85, Math.round(50 + deltaPct * 250)));
 
-      const dispName = formatDisplaySymbol(streamSym);
-      $('feedSourceBadge').textContent = dispName;
+      const dispName = tvToShortName($('tvSymbolSelect').value);
+      $('feedSourceBadge').textContent = `${dispName} (LIVE)`;
       $('liveQuote').textContent = `${bid.toFixed(decimals)} / ${ask.toFixed(decimals)}`;
       $('liveSpreadAtr').textContent = `${spreadPts} pts / ${atrPts} ATR`;
       $('liveBiasPct').textContent = bullScore >= 50 ? `${bullScore}% BUY` : `${100 - bullScore}% SELL`;
       $('liveBiasPct').style.color = bullScore >= 55 ? 'var(--green)' : (bullScore <= 45 ? 'var(--red)' : 'var(--amber)');
 
-      let cond = 'Live Market Stream • Consolidating';
-      let sig = 'SCANNING LIVE';
-      if (bullScore >= 58) {
-        cond = 'Live Market Stream • Bullish Momentum';
-        sig = 'BUY MOMENTUM';
-      } else if (bullScore <= 42) {
-        cond = 'Live Market Stream • Bearish Momentum';
-        sig = 'SELL MOMENTUM';
+      let cond = 'Live Feed • Scanning Buy & Sell Setups';
+      let sig = 'SCANNING BUY & SELL';
+      if (bullScore >= 57) {
+        cond = 'Live Feed • Bullish Burst Momentum';
+        sig = 'BUY BURST READY';
+      } else if (bullScore <= 43) {
+        cond = 'Live Feed • Bearish Burst Momentum';
+        sig = 'SELL BURST READY';
       }
       $('liveMarketCond').textContent = cond;
 
@@ -570,14 +658,8 @@
     function startPublicMarketFeed(streamSym) {
       activeStreamSymbol = streamSym;
       priceHistory = [];
-      if (liveSocket) {
-        try { liveSocket.close(); } catch (_) {}
-        liveSocket = null;
-      }
-      if (livePollTimer) {
-        clearInterval(livePollTimer);
-        livePollTimer = null;
-      }
+      if (liveSocket) { try { liveSocket.close(); } catch (_) {} liveSocket = null; }
+      if (livePollTimer) { clearInterval(livePollTimer); livePollTimer = null; }
 
       const lower = streamSym.toLowerCase();
       try {
@@ -586,13 +668,9 @@
           const msg = JSON.parse(evt.data);
           const bid = parseFloat(msg.b);
           const ask = parseFloat(msg.a);
-          if (!isNaN(bid) && !isNaN(ask)) {
-            updateFallbackMarketMetrics(streamSym, bid, ask);
-          }
+          if (!isNaN(bid) && !isNaN(ask)) updateFallbackMarketMetrics(streamSym, bid, ask);
         };
-        liveSocket.onerror = () => {
-          startRestPriceFallback(streamSym);
-        };
+        liveSocket.onerror = () => startRestPriceFallback(streamSym);
       } catch (_) {
         startRestPriceFallback(streamSym);
       }
@@ -607,9 +685,7 @@
           const d = await res.json();
           const bid = parseFloat(d.bidPrice);
           const ask = parseFloat(d.askPrice);
-          if (!isNaN(bid) && !isNaN(ask)) {
-            updateFallbackMarketMetrics(streamSym, bid, ask);
-          }
+          if (!isNaN(bid) && !isNaN(ask)) updateFallbackMarketMetrics(streamSym, bid, ask);
         } catch (_) {}
       };
       fetchTick();
@@ -620,7 +696,7 @@
       updatePowerUI(shouldRun);
       const ok = await saveControls(false);
       if (ok) {
-        appendFeedLog('Command', shouldRun ? 'START BOT sent to MT5' : 'STOP BOT sent to MT5', shouldRun ? '#10b981' : '#ef4444');
+        appendFeedLog('Command', shouldRun ? 'START BOT sent to trazonbot MT5' : 'STOP BOT sent to trazonbot MT5', shouldRun ? '#10b981' : '#ef4444');
       }
     }
 
@@ -631,17 +707,14 @@
         return false;
       }
 
-      const lot = Math.max(0.01, parseFloat($('lotSize').value) || 0.01);
-      const burst = Math.max(1, parseInt($('maxBurst').value, 10) || 5);
-      const minProfit = Math.max(0.01, parseFloat($('minProfitUSD').value) || 0.25);
-
       const payload = {
+        bot: 'trazonbot',
         running: isBotRunning,
         aiBias: $('aiBias').value,
         aiBullPct: lastAIBullPct,
-        lotSize: lot,
-        maxBurst: burst,
-        minProfitUSD: minProfit,
+        lotSize: Math.max(0.01, parseFloat($('lotSize').value) || 0.01),
+        maxBurst: Math.max(1, parseInt($('maxBurst').value, 10) || 5),
+        minProfitUSD: Math.max(0.01, parseFloat($('minProfitUSD').value) || 0.25),
         forceCloseAll: Boolean(forceClose),
         updatedAt: Date.now()
       };
@@ -652,14 +725,12 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload)
         });
-        if (!res.ok) {
-          throw new Error(`HTTP ${res.status}`);
-        }
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
         setBadge('statusBadge', mt5IsFresh ? 'MT5 Live' : 'Synced ✓', 'ok');
         return true;
       } catch (err) {
         setBadge('statusBadge', 'Sync Error', 'stopped');
-        appendFeedLog('Firebase', `Write failed (${err.message}). Check DB URL & Rules.`, '#ef4444');
+        appendFeedLog('Firebase', `Write failed (${err.message}).`, '#ef4444');
         return false;
       }
     }
@@ -667,32 +738,22 @@
     async function panicClose() {
       updatePowerUI(false);
       const ok = await saveControls(true);
-      if (ok) {
-        appendFeedLog('Emergency', 'STOP + CLOSE ALL TRADES sent to MT5!', '#ef4444');
-      }
+      if (ok) appendFeedLog('Emergency', 'STOP + CLOSE ALL TRADES sent to MT5!', '#ef4444');
     }
 
     async function applyBias(bias) {
       $('aiBias').value = bias;
       updatePowerUI(true);
       const ok = await saveControls(false);
-      if (ok) {
-        appendFeedLog('Bias Sync', `Bot STARTED with ${bias} (AI Bull: ${lastAIBullPct}%)`, '#3b82f6');
-      }
+      if (ok) appendFeedLog('Mode Sync', `trazonbot STARTED in ${bias} mode`, '#3b82f6');
     }
 
     async function pollTelemetry() {
       const base = getCleanFbUrl();
-      if (!base) {
-        mt5IsFresh = false;
-        setBadge('statusBadge', 'Live Feed', 'warn');
-        return;
-      }
+      if (!base) return;
       try {
         const res = await fetch(`${base}/telemetry.json`);
-        if (!res.ok) {
-          throw new Error(`HTTP ${res.status}`);
-        }
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
         const now = Date.now();
         const isRecent = data && (!data.updatedAt || (now - Number(data.updatedAt)) < 30000);
@@ -705,12 +766,8 @@
           $('ord').textContent = data.openOrders ?? 0;
           setBadge('statusBadge', 'MT5 Live', 'ok');
 
-          if (typeof data.running === 'boolean') {
-            updatePowerUI(data.running);
-          }
-          if (data.symbol) {
-            $('feedSourceBadge').textContent = `${data.symbol} (MT5)`;
-          }
+          if (typeof data.running === 'boolean') updatePowerUI(data.running);
+          if (data.symbol) $('feedSourceBadge').textContent = `${data.symbol} (MT5)`;
           if (data.bid !== undefined && data.ask !== undefined) {
             $('liveQuote').textContent = `${data.bid} / ${data.ask}`;
           }
@@ -723,9 +780,7 @@
             $('liveBiasPct').textContent = b >= 50 ? `${b}% BUY` : `${100 - b}% SELL`;
             $('liveBiasPct').style.color = b >= 55 ? 'var(--green)' : (b <= 45 ? 'var(--red)' : 'var(--amber)');
           }
-          if (data.marketState) {
-            $('liveMarketCond').textContent = data.marketState;
-          }
+          if (data.marketState) $('liveMarketCond').textContent = data.marketState;
           if (data.liveSignal) {
             const pill = $('liveSignalPill');
             pill.textContent = data.liveSignal;
@@ -742,14 +797,280 @@
           }
         } else {
           mt5IsFresh = false;
-          setBadge('statusBadge', 'Market Live', 'warn');
+          setBadge('statusBadge', 'Chart Live', 'warn');
         }
-      } catch (e) {
+      } catch (_) {
         mt5IsFresh = false;
-        setBadge('statusBadge', 'Market Live', 'warn');
+        setBadge('statusBadge', 'Chart Live', 'warn');
       }
     }
 
+    function setPipelineBusy(busy) {
+      ['dotMarket', 'dotSL', 'dotAI'].forEach(id => {
+        const el = $(id);
+        if (busy) el.classList.add('busy');
+        else el.classList.remove('busy');
+      });
+    }
+
+    // Escapes control characters & fixes unclosed strings/braces if Gemini returns malformed/truncated JSON
+    function parseGeminiJson(rawText) {
+      let cleaned = String(rawText || '')
+        .replace(/```json|```/gi, '')
+        .trim();
+
+      const startIdx = cleaned.indexOf('{');
+      if (startIdx !== -1) {
+        cleaned = cleaned.slice(startIdx);
+      }
+
+      // Escape raw control characters inside double-quoted strings and close unterminated strings
+      let fixed = '';
+      let inString = false;
+      let escaped = false;
+      let braceDepth = 0;
+      let bracketDepth = 0;
+
+      for (let i = 0; i < cleaned.length; i++) {
+        const ch = cleaned[i];
+        const code = ch.charCodeAt(0);
+
+        if (escaped) {
+          fixed += ch;
+          escaped = false;
+          continue;
+        }
+
+        if (ch === '\\') {
+          fixed += ch;
+          escaped = true;
+          continue;
+        }
+
+        if (ch === '"') {
+          inString = !inString;
+          fixed += ch;
+          continue;
+        }
+
+        if (inString) {
+          if (ch === '\n') { fixed += '\\n'; continue; }
+          if (ch === '\r') { fixed += '\\r'; continue; }
+          if (ch === '\t') { fixed += '\\t'; continue; }
+          if (code < 0x20) { continue; }
+          fixed += ch;
+        } else {
+          if (ch === '{') braceDepth++;
+          else if (ch === '}') braceDepth = Math.max(0, braceDepth - 1);
+          else if (ch === '[') bracketDepth++;
+          else if (ch === ']') bracketDepth = Math.max(0, bracketDepth - 1);
+          fixed += ch;
+        }
+      }
+
+      if (inString) {
+        fixed += '"';
+      }
+      // Trim trailing comma before closing brackets/braces if present
+      fixed = fixed.replace(/,\s*$/, '');
+      while (bracketDepth > 0) {
+        fixed += ']';
+        bracketDepth--;
+      }
+      while (braceDepth > 0) {
+        fixed += '}';
+        braceDepth--;
+      }
+
+      try {
+        return JSON.parse(fixed);
+      } catch (firstErr) {
+        // Fallback: escape unescaped inner double quotes inside string values
+        const quoteRepaired = fixed.replace(
+          /:\s*"([\s\S]*?)"(?=\s*[,}\]])/g,
+          (_, inner) => ': "' + inner.replace(/"/g, '\\"') + '"'
+        );
+        return JSON.parse(quoteRepaired);
+      }
+    }
+
+    async function callGeminiWithRetry(key, parts, modelName, maxRetries = 1) {
+      let delayMs = 1000;
+      for (let attempt = 0; attempt <= maxRetries; attempt++) {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': key
+          },
+          body: JSON.stringify({
+            contents: [{ parts }],
+            generationConfig: {
+              responseMimeType: 'application/json'
+            }
+          })
+        });
+        const raw = await res.json();
+        if (res.ok) return raw;
+        const msg = raw?.error?.message || `HTTP ${res.status}`;
+        const isTransient = res.status === 429 || res.status === 500 || res.status === 503 || /high demand|overloaded|unavailable/i.test(msg);
+        if (!isTransient || attempt === maxRetries) throw new Error(msg);
+        await new Promise(r => setTimeout(r, delayMs));
+        delayMs *= 2;
+      }
+    }
+
+    async function runGeminiParts(parts, statusBtn, defaultLabel) {
+      const key = $('geminiKey').value.trim();
+      if (!key) {
+        alert('Add your free Google AI Studio API key in Configuration first.');
+        return;
+      }
+      setPipelineBusy(true);
+      if (statusBtn) {
+        statusBtn.disabled = true;
+        statusBtn.textContent = 'AI Scanning Live Chart...';
+      }
+
+      try {
+        let raw = null;
+        let usedModel = GEMINI_MODELS[0];
+        let lastErr = null;
+
+        for (let i = 0; i < GEMINI_MODELS.length; i++) {
+          const model = GEMINI_MODELS[i];
+          if (statusBtn && i > 0) statusBtn.textContent = `Retrying with ${model}...`;
+          try {
+            raw = await callGeminiWithRetry(key, parts, model, 1);
+            usedModel = model;
+            break;
+          } catch (err) {
+            lastErr = err;
+          }
+        }
+        if (!raw) throw lastErr || new Error('Gemini models temporarily busy.');
+
+        const text = raw?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        const parsed = parseGeminiJson(text);
+        renderScanResult(parsed, usedModel);
+      } catch (err) {
+        appendFeedLog('AI Error', err.message, '#ef4444');
+        alert('AI Scan error: ' + err.message);
+      } finally {
+        setPipelineBusy(false);
+        if (statusBtn) {
+          statusBtn.disabled = false;
+          statusBtn.textContent = defaultLabel;
+        }
+      }
+    }
+
+    // 1. ZERO-SCREENSHOT LIVE CANDLE + INDICATOR SCAN
+    async function scanLiveMarketFeed() {
+      const tvSym = $('tvSymbolSelect').value;
+      const shortSym = tvToShortName(tvSym);
+      const streamSym = tvToBinanceStream(tvSym);
+      const tfMinutes = $('tfHint').value;
+      const interval = tfToBinanceInterval(tfMinutes);
+      const btn = $('liveScanBtn');
+
+      btn.disabled = true;
+      btn.textContent = `Fetching Live ${shortSym} Candles...`;
+
+      try {
+        const kRes = await fetch(`https://api.binance.com/api/v3/klines?symbol=${streamSym}&interval=${interval}&limit=30`);
+        const klines = await kRes.json();
+        if (!Array.isArray(klines) || klines.length < 10) {
+          throw new Error('Unable to fetch live candlestick feed.');
+        }
+
+        const candles = klines.map(k => ({
+          t: new Date(k[0]).toISOString().slice(11, 16),
+          o: parseFloat(k[1]),
+          h: parseFloat(k[2]),
+          l: parseFloat(k[3]),
+          c: parseFloat(k[4])
+        }));
+
+        const highs = candles.map(c => c.h);
+        const lows = candles.map(c => c.l);
+        const recentHigh = Math.max(...highs);
+        const recentLow = Math.min(...lows);
+        const lastClose = candles[candles.length - 1].c;
+
+        const prompt = `You are an expert bi-directional scalping AI for ${shortSym} on timeframe ${tfMinutes}m.
+Analyze this LIVE real-time candlestick stream (last 30 candles, newest last) and return ONLY valid JSON (avoid unescaped double quotes inside text fields) evaluating BOTH BUY and SELL opportunities:
+Current Price: ${lastClose}
+30-Bar High: ${recentHigh}, 30-Bar Low: ${recentLow}
+Live MT5 Bid/Ask: ${$('liveQuote').textContent}
+Candles (time, open, high, low, close): ${JSON.stringify(candles.slice(-20))}
+
+Return this exact JSON schema:
+{
+  "instrument": "${shortSym}",
+  "timeframe": "${tfMinutes}m",
+  "marketType": "One of: Bullish Momentum, Bearish Momentum, Two-Way Range Scalp, Breakout / High Volatility, Pullback Setup",
+  "bullishPercent": 52,
+  "recommendedMode": "AUTO",
+  "structure": "Concise single-line read of both bullish and bearish short-term opportunities",
+  "majorLevels": [
+    { "type": "RESISTANCE", "label": "Short Scalp Resistance", "price": "${recentHigh}", "yRatio": 0.2 },
+    { "type": "SUPPORT", "label": "Buy Scalp Support", "price": "${recentLow}", "yRatio": 0.8 }
+  ],
+  "scalpingPlan": "Concise single-line plan for both long and short burst scalps",
+  "riskNote": "Concise single-line invalidation price or spread warning"
+}`;
+
+        await runGeminiParts([{ text: prompt }], btn, '⚡ AI Scan Live Chart Now (No Screenshot)');
+      } catch (err) {
+        btn.disabled = false;
+        btn.textContent = '⚡ AI Scan Live Chart Now (No Screenshot)';
+        alert('Live feed scan error: ' + err.message);
+      }
+    }
+
+    // 2. ZERO-FILE LIVE SCREEN CAPTURE SCAN (Captures live screen/tab directly into AI Vision)
+    async function scanViaScreenCapture() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+        alert('Live screen capture is not supported by this mobile browser. Use "AI Scan Live Chart Now (No Screenshot)" above—it scans live market data directly with zero screenshots!');
+        return;
+      }
+      const btn = $('screenCapBtn');
+      try {
+        const stream = await navigator.mediaDevices.getDisplayMedia({ video: true });
+        const video = document.createElement('video');
+        video.srcObject = stream;
+        await video.play();
+        await new Promise(r => setTimeout(r, 250));
+
+        const tempCanvas = document.createElement('canvas');
+        const maxWidth = 1000;
+        const scale = video.videoWidth > maxWidth ? maxWidth / video.videoWidth : 1;
+        tempCanvas.width = Math.round(video.videoWidth * scale);
+        tempCanvas.height = Math.round(video.videoHeight * scale);
+        tempCanvas.getContext('2d').drawImage(video, 0, 0, tempCanvas.width, tempCanvas.height);
+
+        stream.getTracks().forEach(t => t.stop());
+
+        const dataUrl = tempCanvas.toDataURL('image/jpeg', 0.85);
+        mimeType = 'image/jpeg';
+        base64Image = dataUrl.split(',')[1] || '';
+
+        uploadedImg.onload = () => {
+          $('canvasWrap').style.display = 'block';
+          drawChartWithLevels([]);
+        };
+        uploadedImg.src = dataUrl;
+
+        await scanImageBase64(btn, '📺 Capture Screen & Scan');
+      } catch (err) {
+        if (err.name !== 'AbortError') {
+          alert('Screen capture cancelled or unavailable. Use "AI Scan Live Chart Now" for instant screenshot-free scanning.');
+        }
+      }
+    }
+
+    // 3. OPTIONAL FILE UPLOAD FALLBACK
     function handleFileSelect(e) {
       const file = e.target.files[0];
       if (!file) return;
@@ -761,9 +1082,8 @@
 
       const reader = new FileReader();
       reader.onload = () => {
-        uploadedImg.onload = () => {
+        uploadedImg.onload = async () => {
           $('canvasWrap').style.display = 'block';
-          // Compress screenshot cleanly to JPEG so AI Vision responds faster and avoids overload timeouts
           const maxWidth = 1000;
           const scale = uploadedImg.width > maxWidth ? maxWidth / uploadedImg.width : 1;
           const tempCanvas = document.createElement('canvas');
@@ -774,16 +1094,40 @@
           mimeType = 'image/jpeg';
           base64Image = compressedDataUrl.split(',')[1] || '';
           drawChartWithLevels([]);
+          await scanImageBase64(null, '');
         };
         uploadedImg.src = reader.result;
       };
       reader.readAsDataURL(file);
     }
 
+    async function scanImageBase64(btn, defaultLabel) {
+      const shortSym = tvToShortName($('tvSymbolSelect').value);
+      const tf = $('tfHint').value;
+      const prompt = `Analyze this trading chart (${shortSym}, ${tf}m) and return ONLY valid JSON (avoid unescaped double quotes inside text fields) evaluating BOTH BUY and SELL short-term scalping opportunities:
+{
+  "instrument": "${shortSym}",
+  "timeframe": "${tf}m",
+  "marketType": "Trending Bullish | Trending Bearish | Two-Way Range | Breakout",
+  "bullishPercent": 50,
+  "recommendedMode": "AUTO",
+  "structure": "Concise single-line read of both long and short setups",
+  "majorLevels": [
+    { "type": "RESISTANCE", "label": "Swing High / Supply", "price": "", "yRatio": 0.25 },
+    { "type": "SUPPORT", "label": "Swing Low / Demand", "price": "", "yRatio": 0.75 }
+  ],
+  "scalpingPlan": "Short, profitable burst entries for both buy and sell opportunities",
+  "riskNote": "Invalidation level"
+}`;
+      await runGeminiParts([
+        { text: prompt },
+        { inline_data: { mime_type: mimeType, data: base64Image } }
+      ], btn, defaultLabel);
+    }
+
     function drawChartWithLevels(levels) {
       const canvas = $('chartCanvas');
       if (!uploadedImg.width || !uploadedImg.height) return;
-
       const maxWidth = 1000;
       const scale = uploadedImg.width > maxWidth ? maxWidth / uploadedImg.width : 1;
       canvas.width = Math.round(uploadedImg.width * scale);
@@ -829,7 +1173,6 @@
         ctx.strokeStyle = color;
         ctx.lineWidth = 1.2;
         ctx.strokeRect(boxX, boxY, boxW, boxH);
-
         ctx.fillStyle = color;
         ctx.fillText(labelText, boxX + 7, boxY + 15);
         ctx.restore();
@@ -849,199 +1192,78 @@
     }
 
     function renderScanResult(data, usedModel) {
-      const symbol = (data.instrument || $('manualSymbol').value.trim() || 'UNKNOWN').toUpperCase();
-      const marketType = data.marketType || 'Mixed / Unclear';
+      const symbol = (data.instrument || tvToShortName($('tvSymbolSelect').value)).toUpperCase();
+      const marketType = data.marketType || 'Two-Way Scalp';
       const bullPct = Math.max(0, Math.min(100, Math.round(Number(data.bullishPercent ?? 50))));
       const bearPct = 100 - bullPct;
       lastAIBullPct = bullPct;
 
-      const biasLabel = bullPct >= 55 ? `${bullPct}% BULLISH` : (bearPct >= 55 ? `${bearPct}% BEARISH` : `${Math.max(bullPct, bearPct)}% NEUTRAL`);
+      const biasLabel = bullPct >= 58 ? `${bullPct}% BULLISH` : (bearPct >= 58 ? `${bearPct}% BEARISH` : `${bullPct}% BUY / ${bearPct}% SELL`);
 
-      $('detectedSymbolBadge').textContent = `Symbol: ${symbol}`;
-      if (!$('manualSymbol').value.trim() && symbol !== 'UNKNOWN') {
-        $('manualSymbol').value = symbol;
-      }
-
-      // Sync live fallback stream to detected chart symbol if MT5 isn't streaming
-      if (symbol !== 'UNKNOWN') {
-        const mapped = mapInstrumentToStream(symbol);
-        $('fallbackSymbol').value = mapped;
-        localStorage.setItem('fallbackSymbol', mapped);
-        if (!mt5IsFresh && mapped !== activeStreamSymbol) {
-          startPublicMarketFeed(mapped);
-        }
-      }
-
+      $('detectedSymbolBadge').textContent = symbol;
       $('resSymbol').textContent = symbol;
       $('resMarketType').textContent = marketType;
       $('resBiasScore').textContent = biasLabel;
-      $('resBiasScore').style.color = bullPct >= 55 ? 'var(--green)' : (bearPct >= 55 ? 'var(--red)' : 'var(--amber)');
+      $('resBiasScore').style.color = bullPct >= 58 ? 'var(--green)' : (bearPct >= 58 ? 'var(--red)' : 'var(--amber)');
 
       $('bullBar').style.width = `${bullPct}%`;
       $('bearBar').style.width = `${bearPct}%`;
-      $('bullPctText').textContent = `Bullish Bias: ${bullPct}%`;
-      $('bearPctText').textContent = `Bearish Bias: ${bearPct}%`;
+      $('bullPctText').textContent = `Buy Edge: ${bullPct}%`;
+      $('bearPctText').textContent = `Sell Edge: ${bearPct}%`;
 
       lastLevels = Array.isArray(data.majorLevels) ? data.majorLevels : [];
-      drawChartWithLevels(lastLevels);
-      $('levelToggleRow').style.display = 'grid';
-
-      const listEl = $('levelList');
-      listEl.innerHTML = '<strong>Major Price Levels:</strong>';
-      if (lastLevels.length === 0) {
-        listEl.innerHTML += '<div class="level-item"><span>No distinct horizontal levels detected</span></div>';
-      } else {
-        lastLevels.forEach(lvl => {
-          const t = String(lvl.type || 'LEVEL').toUpperCase();
-          const cls = t.includes('RES') ? 'res' : (t.includes('SUP') ? 'sup' : (t.includes('LIQ') ? 'liq' : ''));
-          const div = document.createElement('div');
-          div.className = `level-item ${cls}`;
-          div.innerHTML = `<span><strong>${escapeHtml(t)}</strong> — ${escapeHtml(lvl.label || 'Key Zone')}</span><span>${escapeHtml(lvl.price || '')}</span>`;
-          listEl.appendChild(div);
-        });
+      if ($('canvasWrap').style.display === 'block') {
+        drawChartWithLevels(lastLevels);
+        $('levelToggleRow').style.display = 'grid';
       }
 
+      const listEl = $('levelList');
+      listEl.innerHTML = '<strong>Key Scalp Levels:</strong>';
+      lastLevels.forEach(lvl => {
+        const t = String(lvl.type || 'LEVEL').toUpperCase();
+        const cls = t.includes('RES') ? 'res' : (t.includes('SUP') ? 'sup' : (t.includes('LIQ') ? 'liq' : ''));
+        const div = document.createElement('div');
+        div.className = `level-item ${cls}`;
+        div.innerHTML = `<span><strong>${escapeHtml(t)}</strong> — ${escapeHtml(lvl.label || 'Key Zone')}</span><span>${escapeHtml(lvl.price || '')}</span>`;
+        listEl.appendChild(div);
+      });
+
       const lines = [];
-      if (data.timeframe) lines.push(`Detected Timeframe: ${data.timeframe}`);
-      if (data.structure) lines.push(`Market Structure: ${data.structure}`);
-      if (data.scalpingPlan) lines.push(`Scalping & Profit Plan: ${data.scalpingPlan}`);
-      if (data.riskNote) lines.push(`Risk / Trap Warning: ${data.riskNote}`);
+      if (data.structure) lines.push(`Market Choices (Buy & Sell): ${data.structure}`);
+      if (data.scalpingPlan) lines.push(`Burst Scalp Plan: ${data.scalpingPlan}`);
+      if (data.riskNote) lines.push(`Risk Guard: ${data.riskNote}`);
       $('notesText').textContent = lines.join('\n\n');
 
       $('summaryBox').style.display = 'block';
-      appendFeedLog('AI Scan', `${symbol} (${marketType}) — ${biasLabel} [${usedModel}]`, '#93c5fd');
+      appendFeedLog('AI Live Scan', `${symbol} (${marketType}) — ${biasLabel} [${usedModel}]`, '#93c5fd');
 
       if (getCleanFbUrl()) {
         saveControls(false);
       }
     }
 
-    async function callGeminiWithRetry(key, prompt, modelName, maxRetries = 2) {
-      let delayMs = 1200;
-      for (let attempt = 0; attempt <= maxRetries; attempt++) {
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-goog-api-key': key
-          },
-          body: JSON.stringify({
-            contents: [{
-              parts: [
-                { text: prompt },
-                { inline_data: { mime_type: mimeType, data: base64Image } }
-              ]
-            }]
-          })
-        });
-
-        const raw = await res.json();
-        if (res.ok) {
-          return raw;
-        }
-
-        const msg = raw?.error?.message || `HTTP ${res.status}`;
-        const isTransient = res.status === 429 || res.status === 500 || res.status === 503 || /high demand|overloaded|unavailable/i.test(msg);
-        if (!isTransient || attempt === maxRetries) {
-          const err = new Error(msg);
-          err.isTransient = isTransient;
-          throw err;
-        }
-
-        await new Promise(r => setTimeout(r, delayMs));
-        delayMs *= 2;
+    function toggleAutoLiveScan() {
+      if (autoScanTimer) {
+        clearInterval(autoScanTimer);
+        autoScanTimer = null;
       }
-    }
-
-    async function scanChart() {
-      const key = $('geminiKey').value.trim();
-      if (!key) return alert('Add your free Google AI Studio API key in Configuration first.');
-      if (!base64Image) return alert('Upload a chart screenshot first.');
-
-      const manualSym = $('manualSymbol').value.trim().toUpperCase();
-      const tfHint = $('tfHint').value;
-      const btn = $('scanBtn');
-      btn.disabled = true;
-      btn.textContent = 'Scanning Chart & Major Levels...';
-
-      const prompt = `You are an expert technical chart analyst and scalping assistant for XAUUSD, forex pairs, commodities, and crypto.
-User manual symbol override (if blank, auto-detect from chart): "${manualSym}"
-Timeframe hint: "${tfHint}"
-
-Analyze the chart image thoroughly and return ONLY valid JSON (no markdown fences) matching this exact schema:
-{
-  "instrument": "Detected or overridden ticker e.g. XAUUSD, XAUUSDm, EURUSD, BTCUSD",
-  "timeframe": "Detected timeframe e.g. M1, M5, M15, H1, H4",
-  "marketType": "One of: Trending Bullish, Trending Bearish, Ranging / Consolidation, Breakout / High Volatility, Pullback / Corrective",
-  "bullishPercent": 72,
-  "structure": "Concise BOS/MSS, swing highs/lows, and EMA/momentum read",
-  "majorLevels": [
-    {
-      "type": "RESISTANCE",
-      "label": "Major Supply / Swing High",
-      "price": "e.g. 2685.50",
-      "yRatio": 0.22
-    },
-    {
-      "type": "SUPPORT",
-      "label": "Major Demand / Swing Low",
-      "price": "e.g. 2668.00",
-      "yRatio": 0.76
-    },
-    {
-      "type": "LIQUIDITY",
-      "label": "Equal Highs / Range Mid",
-      "price": "e.g. 2677.20",
-      "yRatio": 0.48
-    }
-  ],
-  "scalpingPlan": "Actionable fast-scalp guidance (direction, entry zone, quick profit-taking logic)",
-  "riskNote": "Key invalidation level, spread/news trap, or choppy-zone warning"
-}
-
-Important rules:
-- bullishPercent must be an integer from 0 to 100 (bearish bias is implicitly 100 - bullishPercent).
-- yRatio must be the vertical position from top (0.0) to bottom (1.0) of the chart area where each major level sits in the image so it can be drawn accurately on the image.`;
-
-      try {
-        let raw = null;
-        let usedModel = GEMINI_MODELS[0];
-        let lastErr = null;
-
-        for (let i = 0; i < GEMINI_MODELS.length; i++) {
-          const model = GEMINI_MODELS[i];
-          btn.textContent = i === 0 ? 'Scanning Chart & Major Levels...' : `High demand — trying ${model}...`;
-          try {
-            raw = await callGeminiWithRetry(key, prompt, model, 1);
-            usedModel = model;
-            break;
-          } catch (err) {
-            lastErr = err;
-            // Continue to next model if transient spike or model access restriction
-          }
-        }
-
-        if (!raw) {
-          throw lastErr || new Error('All Gemini models are temporarily busy. Please try again in a few seconds.');
-        }
-
-        const text = raw?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-        const cleaned = text.replace(/```json|```/gi, '').trim();
-        const jsonMatch = cleaned.match(/\{[\s\S]*\}/);
-        const parsed = JSON.parse(jsonMatch ? jsonMatch[0] : cleaned);
-        renderScanResult(parsed, usedModel);
-      } catch (err) {
-        alert('Scan error: ' + err.message);
-      } finally {
-        btn.disabled = false;
-        btn.textContent = 'Scan Chart, Market Type & Major Levels';
+      if ($('autoScanToggle').checked) {
+        scanLiveMarketFeed();
+        autoScanTimer = setInterval(() => {
+          if (isBotRunning) scanLiveMarketFeed();
+        }, 30000);
+        appendFeedLog('Auto AI', 'Continuous 30s live chart scanning enabled.', '#10b981');
+      } else {
+        appendFeedLog('Auto AI', 'Continuous live chart scanning paused.', '#f59e0b');
       }
     }
 
     loadConfig();
-    startPublicMarketFeed(activeStreamSymbol);
+    renderTradingViewWidget();
+    startPublicMarketFeed(tvToBinanceStream($('tvSymbolSelect').value));
     setInterval(pollTelemetry, 2000);
     pollTelemetry();
   </script>
 </body>
 </html>
+```
