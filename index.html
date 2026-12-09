@@ -445,7 +445,7 @@
     <div class="topbar">
       <div class="brand-wrap">
         <span class="brand-title">trazonbot</span>
-        <span class="badge warn" id="statusBadge">Setup Required</span>
+        <span class="badge warn" id="statusBadge">Connecting...</span>
       </div>
       <nav class="nav-tabs">
         <button id="tabBot" class="tab-btn active" onclick="showPage('botPage')">🤖 Trading Bot</button>
@@ -525,7 +525,7 @@
             </div>
             <div>
               <label>Max Burst Orders</label>
-              <input type="number" id="maxBurst" min="1" max="20" value="5" />
+              <input type="number" id="maxBurst" min="1" max="20" value="4" />
             </div>
             <div>
               <label>Instant Close Profit ($ USD)</label>
@@ -546,7 +546,7 @@
               </div>
               <div>
                 <label style="margin-top:2px;">Max Hold Timeout (sec)</label>
-                <input type="number" id="maxHoldSec" min="15" max="600" value="180" />
+                <input type="number" id="maxHoldSec" min="15" max="600" value="90" />
               </div>
             </div>
             <div class="hint">Aligns primary entries with AI bias &amp; candle impulse, opens fast counter-side guard scalps on pullbacks, and locks profit on opposing candles.</div>
@@ -609,7 +609,7 @@
           </div>
         </div>
 
-        <!-- Bot Trade History & Results (Last section at bottom of Trading Bot) -->
+        <!-- Bot Trade History & Results -->
         <div class="card span-full" id="botHistorySection">
           <div class="card-title">
             <span>Bot Trade History &amp; Results</span>
@@ -705,7 +705,6 @@
               <strong>PC Open App:</strong> Opens your browser's window/app picker so you can select an open app (MT5, Vela, TradingView) and scan it directly.
             </div>
 
-            <!-- Phone Camera Preview Box -->
             <div class="camera-box" id="cameraBox">
               <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
                 <strong style="font-size:0.84rem;">Live Phone Camera View</strong>
@@ -764,7 +763,6 @@
               <span id="bearPctText">Sell Edge: 50%</span>
             </div>
 
-            <!-- Best Setup & Rank out of 100 -->
             <div class="best-setup-card" id="bestSetupCard">
               <div class="best-setup-header">
                 <div>
@@ -809,7 +807,7 @@
           </div>
 
           <label>Firebase Realtime Database Node URL (Your Own MT5 Bridge)</label>
-          <input type="text" id="fbUrl" placeholder="https://your-project-default-rtdb.firebaseio.com/trazon_bot" />
+          <input type="text" id="fbUrl" placeholder="https://trazonbot-default-rtdb.asia-southeast1.firebasedatabase.app/trazon_bot" />
 
           <label>Optional Firebase Database Secret / Auth Token</label>
           <input type="password" id="fbAuthToken" autocomplete="new-password" placeholder="Leave blank if database rules allow access" />
@@ -856,9 +854,9 @@
         <div class="card">
           <div class="card-title"><span>Web App &amp; MT5 Setup Checklist</span></div>
           <div class="hint">
-            1. <strong>Local MT5 Config:</strong> Each user enters their own Firebase Realtime Database URL in <em>Settings</em>; nothing is shared across users.<br><br>
+            1. <strong>Local MT5 Config:</strong> Defaults to <code>https://trazonbot-default-rtdb.asia-southeast1.firebasedatabase.app/trazon_bot</code> so both MT5 and the web UI share the same node.<br><br>
             2. <strong>Scanner API Key:</strong> Enter your own Google AI Studio API key in <em>Settings</em>. Once saved, it cannot be viewed—only replaced with a new key.<br><br>
-            3. <strong>MT5 WebRequest:</strong> In MetaTrader 5, open <em>Tools → Options → Expert Advisors</em>, enable <em>Allow WebRequest for listed URL</em>, and add your own Firebase root domain.
+            3. <strong>MT5 WebRequest:</strong> In MetaTrader 5, open <em>Tools → Options → Expert Advisors</em>, enable <em>Allow WebRequest for listed URL</em>, and add <code>https://trazonbot-default-rtdb.asia-southeast1.firebasedatabase.app</code>.
           </div>
           <button class="btn-blue install-ui-el" id="settingsInstallBtn" onclick="triggerInstallApp()">📲 Install trazonbot App Now</button>
         </div>
@@ -867,6 +865,7 @@
   </div>
 
   <script>
+    const DEFAULT_FB_NODE_URL = 'https://trazonbot-default-rtdb.asia-southeast1.firebasedatabase.app/trazon_bot';
     const GEMINI_MODELS = [
       'gemini-3.8-flash',
       'gemini-3.5-flash-lite'
@@ -1064,14 +1063,18 @@
     }
 
     function getCleanFbUrl() {
-      return $('fbUrl').value.trim().replace(/\/+$/, '');
+      const raw = $('fbUrl').value.trim().replace(/\/+$/, '');
+      if (!raw) return DEFAULT_FB_NODE_URL;
+      if (raw.endsWith('.json')) return raw.slice(0, -5);
+      return raw;
     }
 
     function buildFbEndpoint(subPath = '') {
       const base = getCleanFbUrl();
       if (!base) return '';
       const token = $('fbAuthToken').value.trim();
-      const suffix = subPath ? `${subPath}.json` : '.json';
+      const cleanSub = subPath ? (subPath.startsWith('/') ? subPath : `/${subPath}`) : '';
+      const suffix = `${cleanSub}.json`;
       return token ? `${base}${suffix}?auth=${encodeURIComponent(token)}` : `${base}${suffix}`;
     }
 
@@ -1107,7 +1110,8 @@
     }
 
     function loadConfig() {
-      $('fbUrl').value = localStorage.getItem('localFbUrl') || '';
+      const savedUrl = (localStorage.getItem('localFbUrl') || '').trim();
+      $('fbUrl').value = savedUrl || DEFAULT_FB_NODE_URL;
       $('fbAuthToken').value = localStorage.getItem('localFbAuthToken') || '';
       localStorage.removeItem('geminiKeyOverride');
       refreshKeyUIState();
@@ -1126,17 +1130,13 @@
       const savedStrat = normalizeStrategy(localStorage.getItem('strategyMode') || 'MOMENTUM');
       updateStrategyUI(savedStrat);
       updatePowerUI(true);
-
-      if (!getCleanFbUrl()) {
-        setBadge('statusBadge', 'Set Local MT5 URL', 'warn');
-        $('liveMarketCond').textContent = 'Enter your Firebase Realtime DB URL in Settings to sync MT5.';
-      }
     }
 
     function saveConfig() {
       const cleanUrl = getCleanFbUrl();
       const typedKey = $('geminiKey').value.trim();
       localStorage.setItem('localFbUrl', cleanUrl);
+      $('fbUrl').value = cleanUrl;
       localStorage.setItem('localFbAuthToken', $('fbAuthToken').value.trim());
       if (typedKey) {
         localStorage.setItem('userScannerApiKey', typedKey);
@@ -1155,14 +1155,14 @@
     async function testFirebaseConnection() {
       const url = buildFbEndpoint('');
       if (!url) {
-        alert('Please enter your own Firebase Realtime Database URL first.');
+        alert('Please enter your Firebase Realtime Database URL first.');
         return;
       }
       try {
         const res = await fetch(url);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         setBadge('statusBadge', 'Firebase OK ✓', 'ok');
-        alert('Connected to your Firebase Realtime Database successfully!');
+        alert('Connected to Firebase Realtime Database successfully!');
       } catch (err) {
         setBadge('statusBadge', 'Sync Error', 'stopped');
         alert('Firebase connection failed: ' + err.message);
@@ -1422,8 +1422,8 @@
     async function saveControls(forceClose = false) {
       const endpoint = buildFbEndpoint('');
       const ctrlEndpoint = buildFbEndpoint('/control');
-      if (!endpoint) {
-        alert('Open Settings and enter your own Firebase Realtime DB URL first.');
+      if (!endpoint || !ctrlEndpoint) {
+        alert('Open Settings and enter your Firebase Realtime DB URL first.');
         showPage('settingsPage');
         return false;
       }
@@ -1437,7 +1437,20 @@
       const strategy = normalizeStrategy($('strategyMode').value);
       localStorage.setItem('strategyMode', strategy);
 
-      const payload = {
+      const ctrlPayload = {
+        enabled: isBotRunning,
+        forceStop: Boolean(forceClose),
+        strategy: strategy,
+        aiBias: $('aiBias').value,
+        lotSize: parsedLot,
+        maxBurst: Math.max(1, parseInt($('maxBurst').value, 10) || 4),
+        minProfitUSD: Math.max(0.01, parseFloat($('minProfitUSD').value) || 0.25),
+        counterScalpProfit: Math.max(0.05, parseFloat($('counterScalpProfit').value) || 0.12),
+        maxHoldSeconds: Math.max(15, parseInt($('maxHoldSec').value, 10) || 90),
+        updatedAt: Date.now()
+      };
+
+      const rootPayload = {
         bot: 'trazonbot',
         running: isBotRunning,
         enabled: isBotRunning,
@@ -1446,34 +1459,24 @@
         aiBias: $('aiBias').value,
         aiBullPct: lastAIBullPct,
         lotSize: parsedLot,
-        maxBurst: Math.max(1, parseInt($('maxBurst').value, 10) || 5),
-        minProfitUSD: Math.max(0.01, parseFloat($('minProfitUSD').value) || 0.25),
-        counterScalpProfit: Math.max(0.05, parseFloat($('counterScalpProfit').value) || 0.12),
-        maxHoldSeconds: Math.max(15, parseInt($('maxHoldSec').value, 10) || 180),
-        forceCloseAll: Boolean(forceClose),
         updatedAt: Date.now()
       };
 
       try {
-        const res = await fetch(endpoint, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
-        });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-
-        await fetch(ctrlEndpoint, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            enabled: isBotRunning,
-            forceStop: Boolean(forceClose),
-            strategy: strategy,
-            aiBias: $('aiBias').value,
-            lotSize: parsedLot,
-            updatedAt: Date.now()
+        const [ctrlRes, rootRes] = await Promise.all([
+          fetch(ctrlEndpoint, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(ctrlPayload)
+          }),
+          fetch(endpoint, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(rootPayload)
           })
-        }).catch(() => {});
+        ]);
+        if (!ctrlRes.ok) throw new Error(`Control HTTP ${ctrlRes.status}`);
+        if (!rootRes.ok) throw new Error(`Root HTTP ${rootRes.status}`);
 
         setBadge('statusBadge', mt5IsFresh ? 'MT5 Live' : 'Synced ✓', 'ok');
         appendFeedLog('Sync', `${getStrategyLabel(strategy)} | Lot: ${parsedLot.toFixed(2)} | Running: ${isBotRunning}`, '#10b981');
@@ -1497,23 +1500,18 @@
     }
 
     async function pollTelemetry() {
-      const telemetryEndpoint = buildFbEndpoint('/telemetry');
       const statusEndpoint = buildFbEndpoint('/status');
-      if (!telemetryEndpoint && !statusEndpoint) return;
+      if (!statusEndpoint) return;
 
       try {
-        let data = null;
-        if (telemetryEndpoint) {
-          const tRes = await fetch(telemetryEndpoint);
-          if (tRes.ok) data = await tRes.json();
-        }
-        if (!data && statusEndpoint) {
-          const sRes = await fetch(statusEndpoint);
-          if (sRes.ok) data = await sRes.json();
-        }
-        if (!data) {
+        const sRes = await fetch(statusEndpoint);
+        if (!sRes.ok) throw new Error(`HTTP ${sRes.status}`);
+        const data = await sRes.json();
+
+        if (!data || typeof data !== 'object') {
           mt5IsFresh = false;
-          setBadge('statusBadge', 'Chart Live', 'warn');
+          setBadge('statusBadge', 'Waiting MT5', 'warn');
+          $('liveMarketCond').textContent = 'Connected to Firebase — waiting for MT5 EA status push...';
           return;
         }
 
@@ -1543,7 +1541,8 @@
 
           if (data.symbol) $('feedSourceBadge').textContent = `${data.symbol} (MT5)`;
           if (data.bid !== undefined && data.ask !== undefined) {
-            $('liveQuote').textContent = `${data.bid} / ${data.ask}`;
+            const dec = String(data.symbol || '').includes('JPY') ? 3 : (String(data.symbol || '').includes('XAU') ? 2 : 5);
+            $('liveQuote').textContent = `${Number(data.bid).toFixed(dec)} / ${Number(data.ask).toFixed(dec)}`;
           }
           if (data.spread !== undefined) {
             const atrTxt = data.atrPoints !== undefined ? ` / ${Number(data.atrPoints).toFixed(0)} ATR` : '';
