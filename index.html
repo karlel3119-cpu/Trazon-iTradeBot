@@ -266,7 +266,7 @@
     .rank-pill.bear {
       background: rgba(239, 68, 68, 0.16);
       color: var(--red);
-      border-color: rgba(239, 68, 68, 0.45);
+      border: 1px solid rgba(239, 68, 68, 0.45);
     }
 
     .camera-box {
@@ -842,7 +842,6 @@
                 <option value="auto" selected>Auto Fallback (gemini-3.8-flash)</option>
                 <option value="gemini-3.8-flash">gemini-3.8-flash</option>
                 <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite</option>
-                <option value="gemini-2.5-flash">gemini-2.5-flash</option>
               </select>
             </div>
           </div>
@@ -870,8 +869,7 @@
   <script>
     const GEMINI_MODELS = [
       'gemini-3.8-flash',
-      'gemini-3.5-flash-lite',
-      'gemini-2.5-flash'
+      'gemini-3.5-flash-lite'
     ];
     const $ = id => document.getElementById(id);
 
@@ -1423,6 +1421,7 @@
 
     async function saveControls(forceClose = false) {
       const endpoint = buildFbEndpoint('');
+      const ctrlEndpoint = buildFbEndpoint('/control');
       if (!endpoint) {
         alert('Open Settings and enter your own Firebase Realtime DB URL first.');
         showPage('settingsPage');
@@ -1441,6 +1440,8 @@
       const payload = {
         bot: 'trazonbot',
         running: isBotRunning,
+        enabled: isBotRunning,
+        forceStop: Boolean(forceClose),
         strategy: strategy,
         aiBias: $('aiBias').value,
         aiBullPct: lastAIBullPct,
@@ -1460,6 +1461,20 @@
           body: JSON.stringify(payload)
         });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+        await fetch(ctrlEndpoint, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            enabled: isBotRunning,
+            forceStop: Boolean(forceClose),
+            strategy: strategy,
+            aiBias: $('aiBias').value,
+            lotSize: parsedLot,
+            updatedAt: Date.now()
+          })
+        }).catch(() => {});
+
         setBadge('statusBadge', mt5IsFresh ? 'MT5 Live' : 'Synced ✓', 'ok');
         appendFeedLog('Sync', `${getStrategyLabel(strategy)} | Lot: ${parsedLot.toFixed(2)} | Running: ${isBotRunning}`, '#10b981');
         return true;
@@ -1483,13 +1498,21 @@
 
     async function pollTelemetry() {
       const endpoint = buildFbEndpoint('/telemetry');
+      const statusEndpoint = buildFbEndpoint('/status');
       if (!endpoint) return;
       try {
-        const res = await fetch(endpoint);
+        let res = await fetch(endpoint);
+        let data = res.ok ? await res.json() : null;
+        if (!data && statusEndpoint) {
+          res = await fetch(statusEndpoint);
+          if (res.ok) data = await res.json();
+        }
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
+
         const now = Date.now();
-        const isRecent = data && (!data.updatedAt || (now - Number(data.updatedAt)) < 30000);
+        const updatedMs = Number(data?.updatedAt || 0);
+        const ageMs = updatedMs > 0 && updatedMs < 1e12 ? (now - updatedMs * 1000) : (now - updatedMs);
+        const isRecent = data && (!updatedMs || ageMs < 30000);
 
         if (data) {
           if (data.openTrades !== undefined) renderOpenTrades(data.openTrades);
@@ -1500,13 +1523,16 @@
           mt5IsFresh = true;
           $('bal').textContent = `$${Number(data.balance || 0).toFixed(2)}`;
           $('eq').textContent = `$${Number(data.equity || 0).toFixed(2)}`;
-          $('flt').textContent = `$${Number(data.floating || 0).toFixed(2)}`;
-          $('ord').textContent = data.openOrders ?? 0;
+          $('flt').textContent = `$${Number(data.floating ?? 0).toFixed(2)}`;
+          $('ord').textContent = data.openOrders ?? data.openPositions ?? 0;
           setBadge('statusBadge', 'MT5 Live', 'ok');
 
           if (now - lastControlChangeAt > 5000) {
             if (typeof data.running === 'boolean') updatePowerUI(data.running);
-            if (data.strategy) updateStrategyUI(data.strategy);
+            else if (typeof data.enabled === 'boolean' && typeof data.forceStop === 'boolean') {
+              updatePowerUI(data.enabled && !data.forceStop);
+            }
+            if (data.strategy || data.mode) updateStrategyUI(data.strategy || data.mode);
           }
 
           if (data.symbol) $('feedSourceBadge').textContent = `${data.symbol} (MT5)`;
@@ -1518,8 +1544,9 @@
             $('liveSpreadAtr').textContent = `${data.spread} pts${atrTxt}`;
           }
           if (data.bullScore !== undefined) {
-            const b = Math.max(0, Math.min(100, Number(data.bullScore)));
-            $('liveBiasPct').textContent = b >= 50 ? `${b}% BUY` : `${100 - b}% SELL`;
+            const rawBull = Number(data.bullScore);
+            const b = Math.max(0, Math.min(100, rawBull <= 10 ? rawBull * 10 : rawBull));
+            $('liveBiasPct').textContent = b >= 50 ? `${Math.round(b)}% BUY` : `${Math.round(100 - b)}% SELL`;
             $('liveBiasPct').style.color = b >= 55 ? 'var(--green)' : (b <= 45 ? 'var(--red)' : 'var(--amber)');
           }
           if (data.marketState) $('liveMarketCond').textContent = data.marketState;
@@ -2066,7 +2093,6 @@ Return ONLY valid JSON (avoid unescaped double quotes inside text fields):
         else if (type.includes('SUP')) { color = '#34d399'; dash = [10, 5]; lineWidth = 1.8; }
         else if (type.includes('LIQ')) { color = '#f59e0b'; dash = [6, 4]; lineWidth = 1.8; }
 
-        // Draw crisp full-width horizontal line at exact price y
         ctx.save();
         ctx.strokeStyle = color;
         ctx.lineWidth = lineWidth;
@@ -2076,7 +2102,6 @@ Return ONLY valid JSON (avoid unescaped double quotes inside text fields):
         ctx.lineTo(canvas.width, y);
         ctx.stroke();
 
-        // Compute non-overlapping label y
         let labelY = y - 18;
         if (labelY < 8) labelY = y + 6;
         if (labelY - lastLabelY < minLabelGap) {
