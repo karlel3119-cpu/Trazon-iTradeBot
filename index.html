@@ -137,6 +137,7 @@
     @media (min-width: 640px) {
       .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
     }
 
     @media (min-width: 1024px) {
@@ -149,7 +150,7 @@
         grid-column: 1 / -1;
       }
       .page-grid-scanner {
-        grid-template-columns: minmax(0, 1.5fr) minmax(320px, 1fr);
+        grid-template-columns: minmax(0, 1.5fr) minmax(340px, 1fr);
       }
       .page-grid-settings {
         grid-template-columns: minmax(0, 1.25fr) minmax(300px, 1fr);
@@ -158,12 +159,13 @@
 
     @media (min-width: 1440px) {
       .page-grid-scanner {
-        grid-template-columns: minmax(0, 1.65fr) minmax(360px, 1fr);
+        grid-template-columns: minmax(0, 1.65fr) minmax(380px, 1fr);
       }
     }
 
     .grid-2 { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(8px, 1vw, 12px); }
     .grid-3 { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(8px, 1vw, 12px); }
+    .grid-4 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(6px, 0.8vw, 10px); }
 
     .card {
       background: var(--card);
@@ -227,6 +229,37 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+    }
+
+    .best-setup-card {
+      margin-top: 12px;
+      padding: 11px 12px;
+      border-radius: 10px;
+      background: #0b121d;
+      border: 1px solid #293b57;
+    }
+    .best-setup-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+    }
+    .rank-pill {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      background: rgba(16, 185, 129, 0.16);
+      color: var(--green);
+      border: 1px solid rgba(16, 185, 129, 0.45);
+      white-space: nowrap;
+    }
+    .rank-pill.bear {
+      background: rgba(239, 68, 68, 0.16);
+      color: var(--red);
+      border-color: rgba(239, 68, 68, 0.45);
     }
 
     label { display: block; font-size: clamp(0.74rem, 0.2vw + 0.7rem, 0.82rem); color: var(--muted); margin: 9px 0 4px; }
@@ -355,6 +388,9 @@
     .level-item.res { border-left-color: var(--red); }
     .level-item.sup { border-left-color: var(--green); }
     .level-item.liq { border-left-color: var(--amber); }
+    .level-item.entry { border-left-color: #38bdf8; }
+    .level-item.tp { border-left-color: var(--green); }
+    .level-item.sl { border-left-color: var(--red); }
     .notes-text { white-space: pre-wrap; font-size: clamp(0.78rem, 0.2vw + 0.74rem, 0.88rem); line-height: 1.45; margin-top: 10px; color: #cbd5e1; }
     .hint { font-size: clamp(0.72rem, 0.2vw + 0.68rem, 0.8rem); color: var(--muted); margin-top: 6px; line-height: 1.35; }
   </style>
@@ -641,8 +677,26 @@
               <span id="bearPctText">Sell Edge: 50%</span>
             </div>
 
+            <!-- Best Setup & Rank out of 100 -->
+            <div class="best-setup-card" id="bestSetupCard">
+              <div class="best-setup-header">
+                <div>
+                  <div style="font-size:0.7rem; color:var(--muted);">BEST SETUP</div>
+                  <strong id="bestSetupSide" style="font-size:0.95rem; color:#93c5fd;">Awaiting Scan</strong>
+                </div>
+                <span class="rank-pill" id="setupRankBadge">Rank: — / 100</span>
+              </div>
+              <div class="grid-4">
+                <div class="stat"><small>Entry</small><strong id="setupEntry">—</strong></div>
+                <div class="stat"><small>TP1</small><strong id="setupTp1" style="color:var(--green);">—</strong></div>
+                <div class="stat"><small>TP2</small><strong id="setupTp2" style="color:var(--green);">—</strong></div>
+                <div class="stat"><small>Stop-Loss</small><strong id="setupSl" style="color:var(--red);">—</strong></div>
+              </div>
+              <div class="hint" id="setupRationale">Run a scan to rank the highest-probability setup out of 100 with Entry, TP1, TP2, and SL.</div>
+            </div>
+
             <div class="level-list" id="levelList">
-              <div class="hint">Tap <strong>AI Scan Live Chart Now</strong> to detect market structure, support/resistance levels, and directional bias.</div>
+              <div class="hint">Tap <strong>AI Scan Live Chart Now</strong> or upload a chart image to detect key levels, best setup rank out of 100, and Entry / TP1 / TP2 / SL.</div>
             </div>
             <div class="notes-text" id="notesText"></div>
 
@@ -1591,8 +1645,9 @@
         const recentLow = Math.min(...lows);
         const lastClose = candles[candles.length - 1].c;
 
-        const prompt = `You are an expert bi-directional scalping AI for ${shortSym} on timeframe ${tfMinutes}m.
-Analyze this LIVE real-time candlestick stream (last 30 candles, newest last) and return ONLY valid JSON (avoid unescaped double quotes inside text fields) evaluating BOTH BUY and SELL opportunities:
+        const prompt = `You are an expert scalping AI for ${shortSym} on timeframe ${tfMinutes}m.
+Analyze this LIVE real-time candlestick stream (last 30 candles, newest last), compare BOTH BUY and SELL opportunities, and ALWAYS select the single BEST setup with an integer rank from 0 to 100 ("setupRankOutOf100") plus exact Entry, TP1, TP2, and SL levels.
+Return ONLY valid JSON (avoid unescaped double quotes inside text fields):
 Current Price: ${lastClose}
 30-Bar High: ${recentHigh}, 30-Bar Low: ${recentLow}
 Live MT5 Bid/Ask: ${$('liveQuote').textContent}
@@ -1603,15 +1658,28 @@ Return this exact JSON schema:
   "instrument": "${shortSym}",
   "timeframe": "${tfMinutes}m",
   "marketType": "One of: Bullish Momentum, Bearish Momentum, Two-Way Range Scalp, Breakout / High Volatility, Pullback Setup",
-  "bullishPercent": 52,
+  "bullishPercent": 55,
+  "setupRankOutOf100": 78,
   "recommendedMode": "AUTO",
-  "structure": "Concise single-line read of both bullish and bearish short-term opportunities",
+  "bestSetup": {
+    "side": "BUY",
+    "entry": "${lastClose}",
+    "tp1": "",
+    "tp2": "",
+    "sl": "",
+    "rationale": "Concise reason why this setup ranks highest out of 100"
+  },
+  "structure": "Concise single-line read of market structure and both buy/sell context",
   "majorLevels": [
-    { "type": "RESISTANCE", "label": "Short Scalp Resistance", "price": "${recentHigh}", "yRatio": 0.2 },
-    { "type": "SUPPORT", "label": "Buy Scalp Support", "price": "${recentLow}", "yRatio": 0.8 }
+    { "type": "RESISTANCE", "label": "Key Resistance", "price": "${recentHigh}", "yRatio": 0.2 },
+    { "type": "SUPPORT", "label": "Key Support", "price": "${recentLow}", "yRatio": 0.8 },
+    { "type": "ENTRY", "label": "Best Entry", "price": "${lastClose}", "yRatio": 0.5 },
+    { "type": "TP1", "label": "Target 1", "price": "", "yRatio": 0.35 },
+    { "type": "TP2", "label": "Target 2", "price": "", "yRatio": 0.22 },
+    { "type": "SL", "label": "Stop-Loss", "price": "", "yRatio": 0.72 }
   ],
-  "scalpingPlan": "Concise single-line plan for both long and short burst scalps",
-  "riskNote": "Concise single-line invalidation price or spread warning"
+  "scalpingPlan": "Concise single-line execution plan for the ranked setup",
+  "riskNote": "Concise single-line invalidation or spread guard note"
 }`;
 
         await runGeminiParts([{ text: prompt }], btn, '⚡ AI Scan Live Chart Now (No Screenshot)');
@@ -1694,20 +1762,35 @@ Return this exact JSON schema:
     async function scanImageBase64(btn, defaultLabel) {
       const shortSym = tvToShortName($('tvSymbolSelect').value);
       const tf = $('tfHint').value;
-      const prompt = `Analyze this trading chart (${shortSym}, ${tf}m) and return ONLY valid JSON (avoid unescaped double quotes inside text fields) evaluating BOTH BUY and SELL short-term scalping opportunities:
+      const prompt = `Analyze this trading chart image (${shortSym}, ${tf}m).
+Identify major support/resistance/liquidity levels AND determine the single BEST trade setup with a rank score out of 100 ("setupRankOutOf100"), plus exact Entry, TP1, TP2, and SL prices and vertical yRatio positions (0.05 to 0.95 from top to bottom of the image) so they can be drawn directly on the chart.
+Return ONLY valid JSON (avoid unescaped double quotes inside text fields):
 {
   "instrument": "${shortSym}",
   "timeframe": "${tf}m",
   "marketType": "Trending Bullish | Trending Bearish | Two-Way Range | Breakout",
   "bullishPercent": 50,
+  "setupRankOutOf100": 75,
   "recommendedMode": "AUTO",
-  "structure": "Concise single-line read of both long and short setups",
+  "bestSetup": {
+    "side": "BUY",
+    "entry": "",
+    "tp1": "",
+    "tp2": "",
+    "sl": "",
+    "rationale": "Concise reason for this rank out of 100"
+  },
+  "structure": "Concise single-line read of chart structure",
   "majorLevels": [
-    { "type": "RESISTANCE", "label": "Swing High / Supply", "price": "", "yRatio": 0.25 },
-    { "type": "SUPPORT", "label": "Swing Low / Demand", "price": "", "yRatio": 0.75 }
+    { "type": "RESISTANCE", "label": "Major Resistance", "price": "", "yRatio": 0.22 },
+    { "type": "SUPPORT", "label": "Major Support", "price": "", "yRatio": 0.78 },
+    { "type": "ENTRY", "label": "Best Entry", "price": "", "yRatio": 0.52 },
+    { "type": "TP1", "label": "Take Profit 1", "price": "", "yRatio": 0.36 },
+    { "type": "TP2", "label": "Take Profit 2", "price": "", "yRatio": 0.24 },
+    { "type": "SL", "label": "Stop-Loss", "price": "", "yRatio": 0.70 }
   ],
-  "scalpingPlan": "Short, profitable burst entries for both buy and sell opportunities",
-  "riskNote": "Invalidation level"
+  "scalpingPlan": "Concise single-line entry, TP1/TP2, and SL execution plan",
+  "riskNote": "Invalidation level and risk note"
 }`;
       await runGeminiParts([
         { text: prompt },
@@ -1736,13 +1819,16 @@ Return this exact JSON schema:
 
         let color = '#38bdf8';
         let dash = [8, 5];
-        if (type.includes('RES')) { color = '#ef4444'; dash = [10, 5]; }
-        else if (type.includes('SUP')) { color = '#10b981'; dash = [10, 5]; }
-        else if (type.includes('LIQ')) { color = '#f59e0b'; dash = [4, 4]; }
+        if (type.includes('TP')) { color = '#10b981'; dash = [12, 4]; }
+        else if (type.includes('SL') || type.includes('STOP')) { color = '#ef4444'; dash = [4, 4]; }
+        else if (type.includes('ENTRY')) { color = '#38bdf8'; dash = []; }
+        else if (type.includes('RES')) { color = '#f87171'; dash = [10, 5]; }
+        else if (type.includes('SUP')) { color = '#34d399'; dash = [10, 5]; }
+        else if (type.includes('LIQ')) { color = '#f59e0b'; dash = [6, 4]; }
 
         ctx.save();
         ctx.strokeStyle = color;
-        ctx.lineWidth = 2;
+        ctx.lineWidth = type.includes('ENTRY') || type.includes('TP') || type.includes('SL') ? 2.5 : 1.8;
         ctx.setLineDash(dash);
         ctx.beginPath();
         ctx.moveTo(0, y);
@@ -1758,7 +1844,7 @@ Return this exact JSON schema:
         const boxX = 10;
         const boxY = y > 32 ? y - boxH - 4 : y + 4;
 
-        ctx.fillStyle = 'rgba(11, 15, 23, 0.88)';
+        ctx.fillStyle = 'rgba(11, 15, 23, 0.9)';
         ctx.fillRect(boxX, boxY, boxW, boxH);
         ctx.strokeStyle = color;
         ctx.lineWidth = 1.2;
@@ -1788,6 +1874,14 @@ Return this exact JSON schema:
       const bearPct = 100 - bullPct;
       lastAIBullPct = bullPct;
 
+      const rawRank = Number(data.setupRankOutOf100 ?? data.rank ?? data.bestSetup?.rank ?? (bullPct >= 50 ? bullPct + 12 : bearPct + 12));
+      const setupRank = Math.max(0, Math.min(100, Math.round(rawRank)));
+
+      const best = data.bestSetup || {};
+      const sideRaw = String(best.side || (bullPct >= 50 ? 'BUY' : 'SELL')).toUpperCase();
+      const isSellSetup = sideRaw.includes('SELL') || sideRaw.includes('SHORT');
+      const sideLabel = isSellSetup ? 'SELL SETUP' : 'BUY SETUP';
+
       const biasLabel = bullPct >= 58 ? `${bullPct}% BULLISH` : (bearPct >= 58 ? `${bearPct}% BEARISH` : `${bullPct}% BUY / ${bearPct}% SELL`);
 
       $('detectedSymbolBadge').textContent = symbol;
@@ -1799,19 +1893,52 @@ Return this exact JSON schema:
       $('bullBar').style.width = `${bullPct}%`;
       $('bearBar').style.width = `${bearPct}%`;
       $('bullPctText').textContent = `Buy Edge: ${bullPct}%`;
-      $('bearPctText').textContent = `Sell Edge: ${bearPct}%`;
+      $('bearPctText').textContent = `Sell Edge: 50%`.replace('50%', `${bearPct}%`);
 
-      lastLevels = Array.isArray(data.majorLevels) ? data.majorLevels : [];
+      $('bestSetupSide').textContent = sideLabel;
+      $('bestSetupSide').style.color = isSellSetup ? 'var(--red)' : 'var(--green)';
+
+      const rankBadge = $('setupRankBadge');
+      rankBadge.textContent = `Rank: ${setupRank} / 100`;
+      rankBadge.className = isSellSetup ? 'rank-pill bear' : 'rank-pill';
+
+      $('setupEntry').textContent = best.entry || '—';
+      $('setupTp1').textContent = best.tp1 || '—';
+      $('setupTp2').textContent = best.tp2 || '—';
+      $('setupSl').textContent = best.sl || '—';
+      $('setupRationale').textContent = best.rationale || `Ranked ${setupRank}/100 based on structure, momentum, and risk-to-reward.`;
+
+      const levels = Array.isArray(data.majorLevels) ? [...data.majorLevels] : [];
+      const ensureLevel = (typeKey, defaultLabel, priceVal, defaultY) => {
+        if (!priceVal) return;
+        const exists = levels.some(item => String(item.type || '').toUpperCase() === typeKey);
+        if (!exists) {
+          levels.push({ type: typeKey, label: defaultLabel, price: String(priceVal), yRatio: defaultY });
+        }
+      };
+      ensureLevel('ENTRY', 'Best Entry', best.entry, isSellSetup ? 0.42 : 0.58);
+      ensureLevel('TP1', 'Take Profit 1', best.tp1, isSellSetup ? 0.62 : 0.38);
+      ensureLevel('TP2', 'Take Profit 2', best.tp2, isSellSetup ? 0.78 : 0.22);
+      ensureLevel('SL', 'Stop-Loss', best.sl, isSellSetup ? 0.25 : 0.75);
+
+      lastLevels = levels;
       if ($('canvasWrap').style.display === 'block') {
         drawChartWithLevels(lastLevels);
         $('levelToggleRow').style.display = 'grid';
       }
 
       const listEl = $('levelList');
-      listEl.innerHTML = '<strong>Key Scalp Levels:</strong>';
+      listEl.innerHTML = '<strong>Key Levels, Entry, TP1/TP2 &amp; SL:</strong>';
       lastLevels.forEach(lvl => {
         const t = String(lvl.type || 'LEVEL').toUpperCase();
-        const cls = t.includes('RES') ? 'res' : (t.includes('SUP') ? 'sup' : (t.includes('LIQ') ? 'liq' : ''));
+        let cls = '';
+        if (t.includes('TP')) cls = 'tp';
+        else if (t.includes('SL') || t.includes('STOP')) cls = 'sl';
+        else if (t.includes('ENTRY')) cls = 'entry';
+        else if (t.includes('RES')) cls = 'res';
+        else if (t.includes('SUP')) cls = 'sup';
+        else if (t.includes('LIQ')) cls = 'liq';
+
         const div = document.createElement('div');
         div.className = `level-item ${cls}`;
         div.innerHTML = `<span><strong>${escapeHtml(t)}</strong> — ${escapeHtml(lvl.label || 'Key Zone')}</span><span>${escapeHtml(lvl.price || '')}</span>`;
@@ -1819,12 +1946,13 @@ Return this exact JSON schema:
       });
 
       const lines = [];
-      if (data.structure) lines.push(`Market Choices (Buy & Sell): ${data.structure}`);
-      if (data.scalpingPlan) lines.push(`Burst Scalp Plan: ${data.scalpingPlan}`);
+      lines.push(`Best Setup Rank: ${setupRank}/100 (${sideLabel}) | Entry: ${best.entry || '—'} | TP1: ${best.tp1 || '—'} | TP2: ${best.tp2 || '—'} | SL: ${best.sl || '—'}`);
+      if (data.structure) lines.push(`Market Structure: ${data.structure}`);
+      if (data.scalpingPlan) lines.push(`Execution Plan: ${data.scalpingPlan}`);
       if (data.riskNote) lines.push(`Risk Guard: ${data.riskNote}`);
       $('notesText').textContent = lines.join('\n\n');
 
-      appendFeedLog('AI Live Scan', `${symbol} (${marketType}) — ${biasLabel} [${usedModel}]`, '#93c5fd');
+      appendFeedLog('AI Scan', `${symbol} Rank ${setupRank}/100 (${sideLabel}) [${usedModel}]`, isSellSetup ? '#ef4444' : '#10b981');
 
       if (getCleanFbUrl()) {
         saveControls(false);
