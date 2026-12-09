@@ -212,6 +212,23 @@
     }
     .btn-active-ring { outline: 2px solid #ffffff; outline-offset: 2px; }
 
+    .momentum-panel {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(16, 185, 129, 0.08);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+    }
+    .momentum-panel-title {
+      font-size: 0.78rem;
+      font-weight: 800;
+      color: var(--green);
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
     label { display: block; font-size: clamp(0.74rem, 0.2vw + 0.7rem, 0.82rem); color: var(--muted); margin: 9px 0 4px; }
     input, select { width: 100%; padding: clamp(9px, 0.9vw, 11px) 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--card2); color: var(--text); font-size: clamp(0.86rem, 0.25vw + 0.8rem, 0.95rem); }
     button { width: 100%; padding: clamp(10px, 1vw, 12px); border: none; border-radius: 10px; font-weight: 700; font-size: clamp(0.84rem, 0.25vw + 0.78rem, 0.94rem); cursor: pointer; margin-top: 9px; }
@@ -358,7 +375,7 @@
       <button class="btn-outline install-ui-el" id="topInstallBtn" style="width:auto; margin:0; padding:8px 13px; font-size:0.8rem;" onclick="triggerInstallApp()">📲 Install App</button>
     </div>
 
-    <!-- Installable App Banner (hidden automatically when running inside standalone web app) -->
+    <!-- Installable App Banner -->
     <div class="install-banner install-ui-el" id="installBanner">
       <div>
         <strong style="font-size:0.9rem; display:block;">Install trazonbot Web App</strong>
@@ -403,14 +420,14 @@
         <div class="card">
           <div class="card-title">
             <span>Strategy &amp; Risk Parameters</span>
-            <span class="badge" id="activeStratBadge" style="color:#93c5fd;">Filter Mode</span>
+            <span class="badge" id="activeStratBadge" style="color:var(--green);">Momentum Mode</span>
           </div>
 
           <label>Trading Mode</label>
           <select id="strategyMode" onchange="onStrategySelectChange()">
-            <option value="FILTERED" selected>Filter Mode</option>
+            <option value="FILTERED">Filter Mode</option>
             <option value="STACKING">Stacking Mode</option>
-            <option value="MOMENTUM">Momentum Mode</option>
+            <option value="MOMENTUM" selected>Momentum Mode</option>
           </select>
 
           <div class="grid-2" style="margin-top: 6px;">
@@ -435,7 +452,25 @@
               <input type="number" id="minProfitUSD" step="0.05" min="0.05" value="0.25" />
             </div>
           </div>
-          <div class="hint">No position exceeds <strong>0.01</strong> unless changed and synced here.</div>
+
+          <!-- Momentum Mode Parameters -->
+          <div class="momentum-panel" id="momentumPanel">
+            <div class="momentum-panel-title">
+              <span>⚡ Momentum &amp; Counter-Scalp Guard</span>
+              <span>v2.50</span>
+            </div>
+            <div class="grid-2">
+              <div>
+                <label style="margin-top:2px;">Counter Scalp Target ($)</label>
+                <input type="number" id="counterScalpProfit" step="0.02" min="0.05" value="0.12" />
+              </div>
+              <div>
+                <label style="margin-top:2px;">Max Hold Timeout (sec)</label>
+                <input type="number" id="maxHoldSec" min="15" max="600" value="180" />
+              </div>
+            </div>
+            <div class="hint">Aligns primary entries with AI bias &amp; candle impulse, opens fast counter-side guard scalps on pullbacks, and locks profit on opposing candles.</div>
+          </div>
 
           <button class="btn-green" onclick="saveControls(false)">Sync Strategy &amp; Parameters to MT5</button>
         </div>
@@ -835,15 +870,15 @@
     function normalizeStrategy(mode) {
       const m = String(mode || '').toUpperCase();
       if (m === 'STACKING') return 'STACKING';
-      if (m === 'MOMENTUM') return 'MOMENTUM';
-      return 'FILTERED';
+      if (m === 'FILTERED') return 'FILTERED';
+      return 'MOMENTUM';
     }
 
     function getStrategyLabel(mode) {
       const clean = normalizeStrategy(mode);
       if (clean === 'STACKING') return 'Stacking Mode';
-      if (clean === 'MOMENTUM') return 'Momentum Mode';
-      return 'Filter Mode';
+      if (clean === 'FILTERED') return 'Filter Mode';
+      return 'Momentum Mode';
     }
 
     function updatePowerUI(running) {
@@ -870,6 +905,7 @@
       $('strategyMode').value = cleanMode;
       const badge = $('activeStratBadge');
       badge.textContent = getStrategyLabel(cleanMode);
+      $('momentumPanel').style.display = cleanMode === 'MOMENTUM' ? 'block' : 'none';
       if (cleanMode === 'STACKING') badge.style.color = 'var(--amber)';
       else if (cleanMode === 'MOMENTUM') badge.style.color = 'var(--green)';
       else badge.style.color = '#93c5fd';
@@ -942,7 +978,7 @@
       const savedTf = localStorage.getItem('tfHint') || '5';
       $('tfHint').value = savedTf;
 
-      const savedStrat = normalizeStrategy(localStorage.getItem('strategyMode') || 'FILTERED');
+      const savedStrat = normalizeStrategy(localStorage.getItem('strategyMode') || 'MOMENTUM');
       updateStrategyUI(savedStrat);
       updatePowerUI(true);
 
@@ -1264,6 +1300,8 @@
         lotSize: parsedLot,
         maxBurst: Math.max(1, parseInt($('maxBurst').value, 10) || 5),
         minProfitUSD: Math.max(0.01, parseFloat($('minProfitUSD').value) || 0.25),
+        counterScalpProfit: Math.max(0.05, parseFloat($('counterScalpProfit').value) || 0.12),
+        maxHoldSeconds: Math.max(15, parseInt($('maxHoldSec').value, 10) || 180),
         forceCloseAll: Boolean(forceClose),
         updatedAt: Date.now()
       };
