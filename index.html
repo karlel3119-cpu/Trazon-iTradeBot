@@ -1497,32 +1497,38 @@
     }
 
     async function pollTelemetry() {
-      const endpoint = buildFbEndpoint('/telemetry');
+      const telemetryEndpoint = buildFbEndpoint('/telemetry');
       const statusEndpoint = buildFbEndpoint('/status');
-      if (!endpoint) return;
+      if (!telemetryEndpoint && !statusEndpoint) return;
+
       try {
-        let res = await fetch(endpoint);
-        let data = res.ok ? await res.json() : null;
-        if (!data && statusEndpoint) {
-          res = await fetch(statusEndpoint);
-          if (res.ok) data = await res.json();
+        let data = null;
+        if (telemetryEndpoint) {
+          const tRes = await fetch(telemetryEndpoint);
+          if (tRes.ok) data = await tRes.json();
         }
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        if (!data && statusEndpoint) {
+          const sRes = await fetch(statusEndpoint);
+          if (sRes.ok) data = await sRes.json();
+        }
+        if (!data) {
+          mt5IsFresh = false;
+          setBadge('statusBadge', 'Chart Live', 'warn');
+          return;
+        }
 
         const now = Date.now();
-        const updatedMs = Number(data?.updatedAt || 0);
-        const ageMs = updatedMs > 0 && updatedMs < 1e12 ? (now - updatedMs * 1000) : (now - updatedMs);
-        const isRecent = data && (!updatedMs || ageMs < 30000);
+        const rawUpdated = Number(data.updatedAt || 0);
+        const updatedMs = rawUpdated > 0 && rawUpdated < 1e12 ? rawUpdated * 1000 : rawUpdated;
+        const isRecent = !updatedMs || (now - updatedMs) < 60000;
 
-        if (data) {
-          if (data.openTrades !== undefined) renderOpenTrades(data.openTrades);
-          if (data.tradeHistory !== undefined) renderTradeHistory(data.tradeHistory);
-        }
+        if (data.openTrades !== undefined) renderOpenTrades(data.openTrades);
+        if (data.tradeHistory !== undefined) renderTradeHistory(data.tradeHistory);
 
-        if (data && isRecent) {
+        if (isRecent) {
           mt5IsFresh = true;
-          $('bal').textContent = `$${Number(data.balance || 0).toFixed(2)}`;
-          $('eq').textContent = `$${Number(data.equity || 0).toFixed(2)}`;
+          $('bal').textContent = `$${Number(data.balance ?? 0).toFixed(2)}`;
+          $('eq').textContent = `$${Number(data.equity ?? 0).toFixed(2)}`;
           $('flt').textContent = `$${Number(data.floating ?? 0).toFixed(2)}`;
           $('ord').textContent = data.openOrders ?? data.openPositions ?? 0;
           setBadge('statusBadge', 'MT5 Live', 'ok');
@@ -1532,7 +1538,7 @@
             else if (typeof data.enabled === 'boolean' && typeof data.forceStop === 'boolean') {
               updatePowerUI(data.enabled && !data.forceStop);
             }
-            if (data.strategy || data.mode) updateStrategyUI(data.strategy || data.mode);
+            if (data.mode || data.strategy) updateStrategyUI(data.mode || data.strategy);
           }
 
           if (data.symbol) $('feedSourceBadge').textContent = `${data.symbol} (MT5)`;
@@ -1543,26 +1549,41 @@
             const atrTxt = data.atrPoints !== undefined ? ` / ${Number(data.atrPoints).toFixed(0)} ATR` : '';
             $('liveSpreadAtr').textContent = `${data.spread} pts${atrTxt}`;
           }
+
+          let bullPct = 50;
           if (data.bullScore !== undefined) {
             const rawBull = Number(data.bullScore);
-            const b = Math.max(0, Math.min(100, rawBull <= 10 ? rawBull * 10 : rawBull));
-            $('liveBiasPct').textContent = b >= 50 ? `${Math.round(b)}% BUY` : `${Math.round(100 - b)}% SELL`;
-            $('liveBiasPct').style.color = b >= 55 ? 'var(--green)' : (b <= 45 ? 'var(--red)' : 'var(--amber)');
+            bullPct = Math.max(0, Math.min(100, rawBull <= 10 ? rawBull * 10 : rawBull));
+          } else if (data.buyScore !== undefined || data.sellScore !== undefined) {
+            const bScore = Math.max(0, Number(data.buyScore ?? 0));
+            const sScore = Math.max(0, Number(data.sellScore ?? 0));
+            const total = bScore + sScore;
+            bullPct = total > 0 ? Math.round((bScore / total) * 100) : 50;
           }
-          if (data.marketState) $('liveMarketCond').textContent = data.marketState;
-          if (data.liveSignal) {
-            const pill = $('liveSignalPill');
-            pill.textContent = data.liveSignal;
-            pill.className = 'signal-pill';
-            if (String(data.liveSignal).includes('BUY')) pill.classList.add('buy');
-            else if (String(data.liveSignal).includes('SELL')) pill.classList.add('sell');
 
-            const sigKey = `${data.symbol}|${data.marketState}|${data.liveSignal}`;
-            if (sigKey !== lastLoggedSignal) {
-              lastLoggedSignal = sigKey;
-              const col = String(data.liveSignal).includes('BUY') ? '#10b981' : (String(data.liveSignal).includes('SELL') ? '#ef4444' : '#f59e0b');
-              appendFeedLog(data.symbol || 'MT5', `${data.marketState || 'Tick'} → ${data.liveSignal}`, col);
-            }
+          $('liveBiasPct').textContent = bullPct >= 50 ? `${Math.round(bullPct)}% BUY` : `${Math.round(100 - bullPct)}% SELL`;
+          $('liveBiasPct').style.color = bullPct >= 55 ? 'var(--green)' : (bullPct <= 45 ? 'var(--red)' : 'var(--amber)');
+
+          const derivedCond = data.marketState
+            || `${data.symbol || 'MT5'} • ${data.mode || data.strategy || 'ACTIVE'} (Buy ${data.buyScore ?? '—'} / Sell ${data.sellScore ?? '—'})`;
+          $('liveMarketCond').textContent = derivedCond;
+
+          const derivedSignal = data.liveSignal
+            || (Number(data.buyScore ?? 0) > Number(data.sellScore ?? 0) ? 'BUY SIGNAL READY' :
+                Number(data.sellScore ?? 0) > Number(data.buyScore ?? 0) ? 'SELL SIGNAL READY' :
+                'SCANNING BUY & SELL');
+
+          const pill = $('liveSignalPill');
+          pill.textContent = derivedSignal;
+          pill.className = 'signal-pill';
+          if (String(derivedSignal).includes('BUY')) pill.classList.add('buy');
+          else if (String(derivedSignal).includes('SELL')) pill.classList.add('sell');
+
+          const sigKey = `${data.symbol}|${derivedCond}|${derivedSignal}`;
+          if (sigKey !== lastLoggedSignal) {
+            lastLoggedSignal = sigKey;
+            const col = String(derivedSignal).includes('BUY') ? '#10b981' : (String(derivedSignal).includes('SELL') ? '#ef4444' : '#f59e0b');
+            appendFeedLog(data.symbol || 'MT5', `${derivedCond} → ${derivedSignal}`, col);
           }
         } else {
           mt5IsFresh = false;
