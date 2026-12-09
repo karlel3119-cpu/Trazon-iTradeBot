@@ -2,14 +2,14 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0b0f17" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="trazonbot" />
-  <title>trazonbot — Live TradingView Feed, Auto AI Scanner & MT5 Controller</title>
+  <title>trazonbot — Dual-Strategy MT5 Controller & AI Scanner</title>
   <script>
-    // Dynamically inject inline SVG app icon + PWA manifest so a single index.html file is installable on Android & iOS
+    // Dynamically inject inline SVG app icon + PWA manifest so a single index.html file is installable on Android, iOS & Desktop
     (function setupInlinePWA() {
       const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
         <defs>
@@ -34,7 +34,7 @@
       const manifest = {
         name: 'trazonbot',
         short_name: 'trazonbot',
-        description: 'Live TradingView Chart, Screenshot-Free AI Scanner & MT5 Bi-Directional Scalper',
+        description: 'Live TradingView Chart, AI Scanner & Dual-Strategy MT5 Controller',
         start_url: './',
         scope: './',
         display: 'standalone',
@@ -67,26 +67,116 @@
       --amber: #f59e0b;
     }
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
-    body { margin: 0; background: var(--bg); color: var(--text); padding: 14px; max-width: 680px; margin-inline: auto; }
-    h1 { font-size: 1.18rem; margin: 0 0 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      overflow-x: hidden;
+    }
+
+    /* Fluid Responsive Shell: scales smoothly from 320px phones to 2560px+ desktop monitors */
+    .app-shell {
+      width: 100%;
+      max-width: 1440px;
+      margin-inline: auto;
+      padding: clamp(10px, 2vw, 24px);
+      padding-bottom: 40px;
+    }
+
+    /* Top Header & Page Navigation */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 16px;
+      margin-bottom: 16px;
+    }
+    .brand-wrap { display: flex; align-items: center; gap: 10px; }
+    .brand-title { font-size: clamp(1.1rem, 1.5vw, 1.35rem); font-weight: 800; letter-spacing: -0.01em; }
     .badge { font-size: 0.74rem; padding: 4px 10px; border-radius: 999px; background: #1e293b; color: var(--green); border: 1px solid var(--border); white-space: nowrap; }
     .badge.stopped { color: var(--red); border-color: rgba(239, 68, 68, 0.45); }
     .badge.warn { color: var(--amber); border-color: rgba(245, 158, 11, 0.45); }
-    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 15px; margin-bottom: 14px; }
-    .card-title { font-weight: 700; font-size: 0.98rem; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-    .stat { background: var(--card2); padding: 10px; border-radius: 10px; border: 1px solid #1d2738; }
-    .stat small { color: var(--muted); display: block; font-size: 0.72rem; }
-    .stat strong { font-size: 1.02rem; }
+
+    .nav-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%; }
+    .tab-btn {
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--card2);
+      color: var(--muted);
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 0.86rem;
+      margin: 0;
+      transition: all 0.15s ease;
+    }
+    .tab-btn.active { background: var(--blue); border-color: var(--blue); color: #ffffff; box-shadow: 0 2px 10px rgba(59, 130, 246, 0.3); }
+
+    .page { display: none; width: 100%; }
+    .page.active { display: block; }
+
+    /* Responsive Desktop & Laptop Grid Layouts */
+    .page-grid-bot,
+    .page-grid-settings {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+    .page-grid-scanner {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+
+    @media (min-width: 960px) {
+      .topbar { flex-wrap: nowrap; }
+      .nav-tabs { width: auto; min-width: 440px; }
+      .page-grid-bot {
+        grid-template-columns: 1fr 1fr;
+      }
+      .page-grid-bot .span-full {
+        grid-column: 1 / -1;
+      }
+      .page-grid-scanner {
+        grid-template-columns: 1.45fr 1fr;
+      }
+      .page-grid-settings {
+        grid-template-columns: 1.2fr 1fr;
+      }
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: clamp(14px, 1.8vw, 20px);
+      margin-bottom: 0;
+      width: 100%;
+    }
+    .card-title { font-weight: 700; font-size: 1rem; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(115px, 1fr)); gap: 8px; }
+    .stat { background: var(--card2); padding: 11px; border-radius: 10px; border: 1px solid #1d2738; min-width: 0; }
+    .stat small { color: var(--muted); display: block; font-size: 0.74rem; }
+    .stat strong { font-size: 1.04rem; word-break: break-word; }
 
     .install-banner {
       display: none;
       background: linear-gradient(135deg, rgba(16, 185, 129, 0.14), rgba(59, 130, 246, 0.14));
       border: 1px solid rgba(59, 130, 246, 0.45);
       border-radius: 14px;
-      padding: 12px 14px;
-      margin-bottom: 14px;
+      padding: 12px 16px;
+      margin-bottom: 16px;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
@@ -97,7 +187,7 @@
     .btn-cmd-start {
       background: linear-gradient(135deg, #10b981, #059669);
       color: #031b12;
-      font-size: 1rem;
+      font-size: 0.98rem;
       padding: 14px;
       border-radius: 12px;
       box-shadow: 0 4px 14px rgba(16, 185, 129, 0.25);
@@ -105,7 +195,7 @@
     .btn-cmd-stop {
       background: linear-gradient(135deg, #ef4444, #dc2626);
       color: #ffffff;
-      font-size: 1rem;
+      font-size: 0.98rem;
       padding: 14px;
       border-radius: 12px;
       box-shadow: 0 4px 14px rgba(239, 68, 68, 0.25);
@@ -113,7 +203,7 @@
     .btn-active-ring { outline: 2px solid #ffffff; outline-offset: 2px; }
 
     label { display: block; font-size: 0.78rem; color: var(--muted); margin: 9px 0 4px; }
-    input, select { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--card2); color: var(--text); font-size: 0.92rem; }
+    input, select { width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--card2); color: var(--text); font-size: 0.92rem; }
     button { width: 100%; padding: 11px; border: none; border-radius: 10px; font-weight: 700; font-size: 0.9rem; cursor: pointer; margin-top: 9px; }
     button:disabled { opacity: 0.6; cursor: not-allowed; }
     .btn-green { background: var(--green); color: #042116; }
@@ -122,10 +212,10 @@
     .btn-amber { background: var(--amber); color: #1f1400; }
     .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
 
-    /* Live TradingView Container */
+    /* Live TradingView Container: scales taller on desktop/laptop screens */
     .tv-container {
       width: 100%;
-      height: 360px;
+      height: clamp(320px, 52vh, 620px);
       border-radius: 12px;
       overflow: hidden;
       border: 1px solid var(--border);
@@ -141,7 +231,7 @@
       padding: 10px 12px;
       margin-top: 10px;
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
       gap: 8px;
       font-size: 0.76rem;
     }
@@ -165,6 +255,7 @@
       padding: 11px 12px;
       margin-top: 10px;
       display: flex;
+      flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
       gap: 8px;
@@ -183,7 +274,7 @@
 
     .feed-log {
       margin-top: 10px;
-      max-height: 145px;
+      max-height: 200px;
       overflow-y: auto;
       background: #0a0f18;
       border: 1px solid #1c2638;
@@ -192,216 +283,411 @@
       font-size: 0.78rem;
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     }
-    .feed-row { padding: 4px 0; border-bottom: 1px solid #141d2c; display: flex; justify-content: space-between; gap: 8px; }
+    .feed-row { padding: 5px 0; border-bottom: 1px solid #141d2c; display: flex; justify-content: space-between; gap: 8px; }
     .feed-row:last-child { border-bottom: none; }
 
     .canvas-wrap { position: relative; width: 100%; margin-top: 10px; display: none; border-radius: 10px; overflow: hidden; border: 1px solid var(--border); background: #070a10; }
     .canvas-wrap canvas { display: block; width: 100%; height: auto; }
 
-    .summary-box { display: none; margin-top: 12px; background: var(--card2); border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
-    .bias-bar { height: 10px; border-radius: 999px; background: #1e293b; overflow: hidden; margin: 8px 0 6px; display: flex; }
+    .summary-box { display: block; background: var(--card2); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
+    .bias-bar { height: 10px; border-radius: 999px; background: #1e293b; overflow: hidden; margin: 10px 0 6px; display: flex; }
     .bias-bull { background: var(--green); height: 100%; transition: width 0.25s ease; }
     .bias-bear { background: var(--red); height: 100%; transition: width 0.25s ease; }
-    .level-list { margin-top: 8px; font-size: 0.82rem; }
-    .level-item { display: flex; justify-content: space-between; padding: 5px 8px; border-radius: 6px; background: #131b29; margin-top: 5px; border-left: 3px solid var(--blue); gap: 8px; }
+
+    /* Trade Setup Card Styling */
+    .trade-setup-card {
+      margin-top: 12px;
+      background: #111927;
+      border: 1px solid #2b3c57;
+      border-radius: 12px;
+      padding: 12px;
+    }
+    .setup-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+    .win-badge {
+      font-size: 0.78rem;
+      font-weight: 800;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.16);
+      color: var(--green);
+      border: 1px solid rgba(16, 185, 129, 0.45);
+    }
+    .win-badge.mid {
+      background: rgba(245, 158, 11, 0.16);
+      color: var(--amber);
+      border-color: rgba(245, 158, 11, 0.45);
+    }
+    .win-badge.low {
+      background: rgba(239, 68, 68, 0.16);
+      color: var(--red);
+      border-color: rgba(239, 68, 68, 0.45);
+    }
+    .setup-box-entry {
+      background: #0d1522;
+      border: 1px solid rgba(59, 130, 246, 0.45);
+      border-radius: 9px;
+      padding: 9px 11px;
+    }
+    .setup-box-sl {
+      background: #0d1522;
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      border-radius: 9px;
+      padding: 9px 11px;
+    }
+    .tp-list {
+      margin-top: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .tp-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 10px;
+      border-radius: 8px;
+      background: rgba(16, 185, 129, 0.08);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      font-size: 0.83rem;
+    }
+    .tp-tag {
+      font-weight: 800;
+      color: var(--green);
+      font-size: 0.78rem;
+      padding: 2px 7px;
+      border-radius: 5px;
+      background: rgba(16, 185, 129, 0.16);
+    }
+
+    .level-list { margin-top: 10px; font-size: 0.82rem; }
+    .level-item { display: flex; justify-content: space-between; padding: 6px 9px; border-radius: 6px; background: #131b29; margin-top: 5px; border-left: 3px solid var(--blue); gap: 8px; }
     .level-item.res { border-left-color: var(--red); }
     .level-item.sup { border-left-color: var(--green); }
     .level-item.liq { border-left-color: var(--amber); }
     .notes-text { white-space: pre-wrap; font-size: 0.85rem; line-height: 1.45; margin-top: 10px; color: #cbd5e1; }
+    .hint { font-size: 0.76rem; color: var(--muted); margin-top: 6px; line-height: 1.35; }
   </style>
 </head>
 <body>
-  <h1>
-    <span>trazonbot</span>
-    <span class="badge warn" id="statusBadge">Connecting...</span>
-  </h1>
-
-  <!-- Installable App Banner -->
-  <div class="install-banner" id="installBanner">
-    <div>
-      <strong style="font-size:0.9rem; display:block;">Install trazonbot App</strong>
-      <span style="font-size:0.75rem; color:var(--muted);">Add to Home Screen for full-screen mobile control</span>
-    </div>
-    <button class="btn-blue" id="installAppBtn" onclick="triggerInstallApp()">Install App</button>
-  </div>
-
-  <!-- Master Start / Stop Command Buttons + Account Telemetry -->
-  <div class="card">
-    <div class="card-title">
-      <span>trazonbot Power & Live Account</span>
-      <span class="badge" id="botStatePill">STATE: RUNNING</span>
+  <div class="app-shell">
+    <!-- Header & 3-Page Navigation -->
+    <div class="topbar">
+      <div class="brand-wrap">
+        <span class="brand-title">trazonbot</span>
+        <span class="badge warn" id="statusBadge">Connecting...</span>
+      </div>
+      <nav class="nav-tabs">
+        <button id="tabBot" class="tab-btn active" onclick="showPage('botPage')">🤖 Trading Bot</button>
+        <button id="tabScanner" class="tab-btn" onclick="showPage('scannerPage')">📊 AI Scanner</button>
+        <button id="tabSettings" class="tab-btn" onclick="showPage('settingsPage')">⚙️ Settings</button>
+      </nav>
+      <button class="btn-outline" style="width:auto; margin:0; padding:8px 13px; font-size:0.8rem;" onclick="triggerInstallApp()">📲 Install App</button>
     </div>
 
-    <div class="cmd-bar">
-      <button class="btn-cmd-start" id="btnStartBot" onclick="commandBotState(true)">▶ START BOT</button>
-      <button class="btn-cmd-stop" id="btnStopBot" onclick="commandBotState(false)">■ STOP BOT</button>
-    </div>
-
-    <div class="pipeline-box">
-      <div class="pipe-step"><span>Detecting market</span><span class="dot" id="dotMarket"></span></div>
-      <div class="pipe-step"><span>Calibrating SL</span><span class="dot" id="dotSL"></span></div>
-      <div class="pipe-step"><span>AI scoring</span><span class="dot" id="dotAI"></span></div>
-    </div>
-
-    <div class="grid-2" style="margin-top: 12px;">
-      <div class="stat"><small>Balance</small><strong id="bal">$0.00</strong></div>
-      <div class="stat"><small>Equity</small><strong id="eq">$0.00</strong></div>
-      <div class="stat"><small>Floating P&L</small><strong id="flt">$0.00</strong></div>
-      <div class="stat"><small>Open Burst Orders</small><strong id="ord">0</strong></div>
-    </div>
-
-    <button class="btn-red" style="margin-top:10px;" onclick="panicClose()">CLOSE ALL OPEN TRADES NOW</button>
-  </div>
-
-  <!-- Live TradingView Chart + Screenshot-Free AI Live Scanner -->
-  <div class="card">
-    <div class="card-title">
-      <span>Live TradingView Chart & AI Screen Scan</span>
-      <span class="badge" id="detectedSymbolBadge" style="color:#93c5fd;">XAUUSD</span>
-    </div>
-
-    <div class="grid-2">
+    <!-- Installable App Banner -->
+    <div class="install-banner" id="installBanner">
       <div>
-        <label>Market Pair (Live TradingView)</label>
-        <select id="tvSymbolSelect" onchange="onMarketPairChange()">
-          <option value="OANDA:XAUUSD">XAU/USD (Gold)</option>
-          <option value="BINANCE:BTCUSDT">BTC/USD (Bitcoin)</option>
-          <option value="BINANCE:ETHUSDT">ETH/USD (Ethereum)</option>
-          <option value="FX:EURUSD">EUR/USD</option>
-          <option value="FX:GBPUSD">GBP/USD</option>
-          <option value="TVC:USOIL">US Oil (WTI)</option>
-        </select>
+        <strong style="font-size:0.9rem; display:block;">Install trazonbot Web App</strong>
+        <span style="font-size:0.75rem; color:var(--muted);">Add to Home Screen or Desktop for full-screen control</span>
       </div>
-      <div>
-        <label>Chart Timeframe</label>
-        <select id="tfHint" onchange="onMarketPairChange()">
-          <option value="1">1 Minute (M1)</option>
-          <option value="5" selected>5 Minutes (M5)</option>
-          <option value="15">15 Minutes (M15)</option>
-          <option value="60">1 Hour (H1)</option>
-          <option value="240">4 Hours (H4)</option>
-        </select>
-      </div>
+      <button class="btn-blue" id="installAppBtn" onclick="triggerInstallApp()">Install App</button>
     </div>
 
-    <!-- Live Interactive TradingView Chart Widget -->
-    <div class="tv-container" id="tvChartContainer"></div>
+    <!-- ========================================================= -->
+    <!-- PAGE 1: TRADING BOT CONTROLLER                            -->
+    <!-- ========================================================= -->
+    <section id="botPage" class="page active">
+      <div class="page-grid-bot">
+        <!-- Left Column: Power & Account Telemetry -->
+        <div class="card">
+          <div class="card-title">
+            <span>trazonbot Power &amp; Force Stop</span>
+            <span class="badge" id="botStatePill">STATE: RUNNING</span>
+          </div>
 
-    <!-- Zero-Screenshot AI Scanning Buttons -->
-    <button class="btn-blue" id="liveScanBtn" onclick="scanLiveMarketFeed()">⚡ AI Scan Live Chart Now (No Screenshot)</button>
+          <div class="cmd-bar">
+            <button class="btn-cmd-start" id="btnStartBot" onclick="commandBotState(true)">▶ START BOT</button>
+            <button class="btn-cmd-stop" id="btnStopBot" onclick="forceStopAll()">🛑 FORCE STOP</button>
+          </div>
+          <div class="hint"><strong>FORCE STOP</strong> immediately closes all open MT5 trades by force and halts the Expert Advisor.</div>
 
-    <div class="grid-2">
-      <button class="btn-amber" id="screenCapBtn" onclick="scanViaScreenCapture()">📺 Capture Screen & Scan</button>
-      <label for="chartFile" style="margin:9px 0 0; display:flex; align-items:center; justify-content:center; padding:11px; border:1px solid var(--border); border-radius:10px; font-weight:700; font-size:0.86rem; color:var(--text); cursor:pointer; background:transparent;">📁 Upload Image (Optional)</label>
-      <input type="file" id="chartFile" accept="image/*" style="display:none;" onchange="handleFileSelect(event)" />
-    </div>
+          <div class="pipeline-box">
+            <div class="pipe-step"><span>Detecting market</span><span class="dot" id="dotMarket"></span></div>
+            <div class="pipe-step"><span>Calibrating SL</span><span class="dot" id="dotSL"></span></div>
+            <div class="pipe-step"><span>AI scoring</span><span class="dot" id="dotAI"></span></div>
+          </div>
 
-    <div style="display:flex; align-items:center; justify-content:space-between; margin-top:10px; padding:8px 10px; background:var(--card2); border-radius:8px; border:1px solid #1d2738; font-size:0.8rem;">
-      <span>Auto AI Live Scan Loop (Every 30s while running)</span>
-      <input type="checkbox" id="autoScanToggle" style="width:18px; height:18px; margin:0;" onchange="toggleAutoLiveScan()" />
-    </div>
+          <div class="grid-2" style="margin-top: 12px;">
+            <div class="stat"><small>Balance</small><strong id="bal">$0.00</strong></div>
+            <div class="stat"><small>Equity</small><strong id="eq">$0.00</strong></div>
+            <div class="stat"><small>Floating P&amp;L</small><strong id="flt">$0.00</strong></div>
+            <div class="stat"><small>Open Orders</small><strong id="ord">0</strong></div>
+          </div>
+        </div>
 
-    <!-- Visual Canvas Overlay (shown when Screen Capture or Image Upload is used) -->
-    <div class="canvas-wrap" id="canvasWrap">
-      <canvas id="chartCanvas"></canvas>
-    </div>
+        <!-- Right Column: Strategy Switcher & Lot Cap Parameters -->
+        <div class="card">
+          <div class="card-title">
+            <span>Strategy &amp; Risk Parameters</span>
+            <span class="badge" id="activeStratBadge" style="color:#93c5fd;">Filter Mode</span>
+          </div>
 
-    <div class="grid-2" id="levelToggleRow" style="display:none;">
-      <button class="btn-outline" id="toggleLinesBtn" onclick="toggleLevelOverlay()">Hide Drawn Levels</button>
-      <button class="btn-amber" onclick="redrawCurrentScan()">Redraw Levels</button>
-    </div>
+          <label>Trading Mode</label>
+          <select id="strategyMode" onchange="onStrategySelectChange()">
+            <option value="FILTERED" selected>Filter Mode</option>
+            <option value="STACKING">Stacking Mode</option>
+          </select>
 
-    <!-- AI Analysis Output -->
-    <div class="summary-box" id="summaryBox">
-      <div class="grid-3">
-        <div class="stat"><small>Instrument</small><strong id="resSymbol">—</strong></div>
-        <div class="stat"><small>Market Type</small><strong id="resMarketType">—</strong></div>
-        <div class="stat"><small>AI Bias Score</small><strong id="resBiasScore">—</strong></div>
+          <div class="grid-2" style="margin-top: 6px;">
+            <div>
+              <label>Direction Filter</label>
+              <select id="aiBias">
+                <option value="AUTO" selected>AUTO (BUY &amp; SELL)</option>
+                <option value="BUY_ONLY">BUY ONLY</option>
+                <option value="SELL_ONLY">SELL ONLY</option>
+              </select>
+            </div>
+            <div>
+              <label>Lot Size (0.01 Default Cap)</label>
+              <input type="number" id="lotSize" step="0.01" min="0.01" max="1.00" value="0.01" />
+            </div>
+            <div>
+              <label>Max Burst Orders</label>
+              <input type="number" id="maxBurst" min="1" max="20" value="5" />
+            </div>
+            <div>
+              <label>Instant Close Profit ($ USD)</label>
+              <input type="number" id="minProfitUSD" step="0.05" min="0.05" value="0.25" />
+            </div>
+          </div>
+          <div class="hint">No position exceeds <strong>0.01</strong> unless changed and synced here.</div>
+
+          <button class="btn-green" onclick="saveControls(false)">Sync Strategy &amp; Parameters to MT5</button>
+        </div>
+
+        <!-- Bottom Full-Width Row: Live Market Feed & Signal Log -->
+        <div class="card span-full">
+          <div class="card-title">
+            <span>Live Market Ticks &amp; MT5 Signal Feed</span>
+            <span class="badge" id="feedSourceBadge" style="color:#93c5fd;">XAUUSD</span>
+          </div>
+
+          <div class="grid-3">
+            <div class="stat"><small>Live Bid / Ask</small><strong id="liveQuote">— / —</strong></div>
+            <div class="stat"><small>Spread / M1 ATR</small><strong id="liveSpreadAtr">— pts</strong></div>
+            <div class="stat"><small>Live Bias /100</small><strong id="liveBiasPct">50%</strong></div>
+          </div>
+
+          <div class="signal-banner">
+            <div>
+              <div style="font-size:0.72rem; color:var(--muted);">Market Condition &amp; Stream</div>
+              <strong id="liveMarketCond" style="font-size:0.92rem;">Connecting to live market feed...</strong>
+            </div>
+            <span class="signal-pill" id="liveSignalPill">SCANNING BUY &amp; SELL</span>
+          </div>
+
+          <div class="feed-log" id="feedLog">
+            <div class="feed-row"><span style="color:var(--muted);">[trazonbot]</span><span>Ready — Dual-strategy MT5 controller &amp; live feed active.</span></div>
+          </div>
+        </div>
       </div>
+    </section>
 
-      <div class="bias-bar">
-        <div class="bias-bull" id="bullBar" style="width:50%"></div>
-        <div class="bias-bear" id="bearBar" style="width:50%"></div>
+    <!-- ========================================================= -->
+    <!-- PAGE 2: AI SCANNER & LIVE TRADINGVIEW CHART               -->
+    <!-- ========================================================= -->
+    <section id="scannerPage" class="page">
+      <div class="page-grid-scanner">
+        <!-- Left Column: Live TradingView Chart & Controls -->
+        <div class="card">
+          <div class="card-title">
+            <span>Live TradingView Chart &amp; AI Screen Scan</span>
+            <span class="badge" id="detectedSymbolBadge" style="color:#93c5fd;">XAUUSD</span>
+          </div>
+
+          <div class="grid-2">
+            <div>
+              <label>Market Pair (Live TradingView)</label>
+              <select id="tvSymbolSelect" onchange="onMarketPairChange()">
+                <option value="OANDA:XAUUSD">XAU/USD (Gold)</option>
+                <option value="BINANCE:BTCUSDT">BTC/USD (Bitcoin)</option>
+                <option value="BINANCE:ETHUSDT">ETH/USD (Ethereum)</option>
+                <option value="FX:EURUSD">EUR/USD</option>
+                <option value="FX:GBPUSD">GBP/USD</option>
+                <option value="TVC:USOIL">US Oil (WTI)</option>
+              </select>
+            </div>
+            <div>
+              <label>Chart Timeframe</label>
+              <select id="tfHint" onchange="onMarketPairChange()">
+                <option value="1">1 Minute (M1)</option>
+                <option value="5" selected>5 Minutes (M5)</option>
+                <option value="15">15 Minutes (M15)</option>
+                <option value="60">1 Hour (H1)</option>
+                <option value="240">4 Hours (H4)</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Live Interactive TradingView Chart Widget -->
+          <div class="tv-container" id="tvChartContainer"></div>
+
+          <!-- Zero-Screenshot AI Scanning Buttons -->
+          <button class="btn-blue" id="liveScanBtn" onclick="scanLiveMarketFeed()">⚡ AI Scan Live Chart Now (No Screenshot)</button>
+
+          <div class="grid-2">
+            <button class="btn-amber" id="screenCapBtn" onclick="scanViaScreenCapture()">📺 Capture Screen &amp; Scan</button>
+            <label for="chartFile" style="margin:9px 0 0; display:flex; align-items:center; justify-content:center; padding:11px; border:1px solid var(--border); border-radius:10px; font-weight:700; font-size:0.86rem; color:var(--text); cursor:pointer; background:transparent;">📁 Upload Image (Optional)</label>
+            <input type="file" id="chartFile" accept="image/*" style="display:none;" onchange="handleFileSelect(event)" />
+          </div>
+
+          <div style="display:flex; align-items:center; justify-content:space-between; margin-top:10px; padding:8px 10px; background:var(--card2); border-radius:8px; border:1px solid #1d2738; font-size:0.8rem;">
+            <span>Auto AI Live Scan Loop (Every 30s while running)</span>
+            <input type="checkbox" id="autoScanToggle" style="width:18px; height:18px; margin:0;" onchange="toggleAutoLiveScan()" />
+          </div>
+        </div>
+
+        <!-- Right Column: AI Analysis Results, Trade Setup, Key Levels & Canvas Overlay -->
+        <div class="card">
+          <div class="card-title">
+            <span>AI Trade Setup &amp; Chart Analysis</span>
+            <span class="badge" style="color:#93c5fd;">Live Analysis</span>
+          </div>
+
+          <!-- Visual Canvas Overlay (shown when Screen Capture or Image Upload is used) -->
+          <div class="canvas-wrap" id="canvasWrap">
+            <canvas id="chartCanvas"></canvas>
+          </div>
+
+          <div class="grid-2" id="levelToggleRow" style="display:none; margin-bottom:10px;">
+            <button class="btn-outline" id="toggleLinesBtn" onclick="toggleLevelOverlay()">Hide Drawn Levels</button>
+            <button class="btn-amber" onclick="redrawCurrentScan()">Redraw Levels</button>
+          </div>
+
+          <!-- AI Analysis Output -->
+          <div class="summary-box" id="summaryBox">
+            <div class="grid-3">
+              <div class="stat"><small>Instrument</small><strong id="resSymbol">XAUUSD</strong></div>
+              <div class="stat"><small>Market Type</small><strong id="resMarketType">Ready to Scan</strong></div>
+              <div class="stat"><small>AI Bias Score</small><strong id="resBiasScore">50% / 50%</strong></div>
+            </div>
+
+            <div class="bias-bar">
+              <div class="bias-bull" id="bullBar" style="width:50%"></div>
+              <div class="bias-bear" id="bearBar" style="width:50%"></div>
+            </div>
+            <div style="display:flex; justify-content:space-between; font-size:0.75rem; color:var(--muted);">
+              <span id="bullPctText">Buy Edge: 50%</span>
+              <span id="bearPctText">Sell Edge: 50%</span>
+            </div>
+
+            <!-- Clear Trade Setup Box: Entry, Stop Loss, All Possible TPs & Win % / 100 -->
+            <div class="trade-setup-card" id="tradeSetupCard">
+              <div class="setup-header">
+                <div style="display:flex; align-items:center; gap:8px;">
+                  <strong style="font-size:0.92rem;">🎯 Trade Setup</strong>
+                  <span class="signal-pill" id="setupDirectionPill">WAITING SCAN</span>
+                </div>
+                <span class="win-badge" id="setupWinProbBadge">Win Rate: — / 100</span>
+              </div>
+
+              <div class="grid-2">
+                <div class="setup-box-entry">
+                  <small style="color:#93c5fd; display:block; font-size:0.72rem; font-weight:700;">ENTRY PRICE</small>
+                  <strong id="setupEntry" style="font-size:1.05rem; color:#ffffff;">—</strong>
+                </div>
+                <div class="setup-box-sl">
+                  <small style="color:#fca5a5; display:block; font-size:0.72rem; font-weight:700;">STOP LOSS (SL)</small>
+                  <strong id="setupSL" style="font-size:1.05rem; color:var(--red);">—</strong>
+                </div>
+              </div>
+
+              <div class="tp-list" id="setupTPList">
+                <div class="hint">Run an AI Scan to generate Entry, Stop Loss, TP1 / TP2 / TP3 targets, and setup win probability out of 100.</div>
+              </div>
+
+              <button class="btn-outline" id="copySetupBtn" style="margin-top:10px; padding:8px; font-size:0.82rem; display:none;" onclick="copyTradeSetup()">📋 Copy Trade Setup (Entry / SL / TPs)</button>
+            </div>
+
+            <div class="level-list" id="levelList"></div>
+            <div class="notes-text" id="notesText"></div>
+
+            <div class="grid-3" id="biasActions" style="margin-top:12px;">
+              <button class="btn-outline" onclick="applyBias('AUTO')">AUTO (BUY+SELL)</button>
+              <button class="btn-green" onclick="applyBias('BUY_ONLY')">BUY ONLY</button>
+              <button class="btn-red" onclick="applyBias('SELL_ONLY')">SELL ONLY</button>
+            </div>
+          </div>
+        </div>
       </div>
-      <div style="display:flex; justify-content:space-between; font-size:0.75rem; color:var(--muted);">
-        <span id="bullPctText">Bullish: 50%</span>
-        <span id="bearPctText">Bearish: 50%</span>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- PAGE 3: SETTINGS (API KEYS, FIREBASE & APP INSTALL)       -->
+    <!-- ========================================================= -->
+    <section id="settingsPage" class="page">
+      <div class="page-grid-settings">
+        <div class="card">
+          <div class="card-title">
+            <span>API &amp; Database Configuration</span>
+            <span class="badge" style="color:#93c5fd;">Saved Locally</span>
+          </div>
+
+          <label>Free Google AI Studio API Key (for AI Chart Scanner)</label>
+          <input type="password" id="geminiKey" placeholder="AIzaSy... or AQ.Ab8R..." />
+
+          <label>Firebase Realtime Database Node URL (MT5 Bridge)</label>
+          <input type="text" id="fbUrl" placeholder="https://trazonbot-default-rtdb.asia-southeast1.firebasedatabase.app/trazon_bot" />
+
+          <label>Optional Firebase Database Secret / Auth Token</label>
+          <input type="password" id="fbAuthToken" placeholder="Leave blank if database rules are open" />
+
+          <div class="grid-2">
+            <div>
+              <label>Default Symbol on Launch</label>
+              <select id="defaultSymbolSetting">
+                <option value="OANDA:XAUUSD">XAU/USD (Gold)</option>
+                <option value="BINANCE:BTCUSDT">BTC/USD (Bitcoin)</option>
+                <option value="BINANCE:ETHUSDT">ETH/USD (Ethereum)</option>
+                <option value="FX:EURUSD">EUR/USD</option>
+                <option value="FX:GBPUSD">GBP/USD</option>
+                <option value="TVC:USOIL">US Oil (WTI)</option>
+              </select>
+            </div>
+            <div>
+              <label>AI Scan Model Preference</label>
+              <select id="geminiModelSelect">
+                <option value="auto" selected>Auto Fallback (Fastest Free)</option>
+                <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite</option>
+                <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite</option>
+                <option value="gemini-2.0-flash">gemini-2.0-flash</option>
+              </select>
+            </div>
+          </div>
+
+          <button class="btn-green" onclick="saveConfig()">Save All Settings</button>
+          <button class="btn-outline" onclick="testFirebaseConnection()">Test Firebase Connection</button>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span>Web App &amp; MT5 Setup Checklist</span></div>
+          <div class="hint">
+            1. <strong>Install as App:</strong> Tap <em>Install App</em> below (or browser menu → <em>Add to Home screen</em> / <em>Install trazonbot</em>) to run on mobile, tablet, laptop, or desktop.<br><br>
+            2. <strong>MT5 WebRequest:</strong> In MetaTrader 5, open <em>Tools → Options → Expert Advisors</em>, enable <em>Allow WebRequest for listed URL</em>, and add your Firebase base URL (e.g., <code>https://trazonbot-default-rtdb.asia-southeast1.firebasedatabase.app</code>).<br><br>
+            3. <strong>Zero-Lag Sync:</strong> Every command (Start, Force Stop, Filter/Stacking Mode, Lot Size) writes immediately to Firebase and updates status every 1.5s.
+          </div>
+          <button class="btn-blue" onclick="triggerInstallApp()">📲 Install trazonbot App Now</button>
+        </div>
       </div>
-
-      <div class="level-list" id="levelList"></div>
-      <div class="notes-text" id="notesText"></div>
-
-      <div class="grid-3" id="biasActions">
-        <button class="btn-outline" onclick="applyBias('AUTO')">AUTO (BUY+SELL)</button>
-        <button class="btn-green" onclick="applyBias('BUY_ONLY')">BUY ONLY</button>
-        <button class="btn-red" onclick="applyBias('SELL_ONLY')">SELL ONLY</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Live Market Feed & Real-Time Signal Monitor -->
-  <div class="card">
-    <div class="card-title">
-      <span>Live Market Ticks & MT5 Signal Feed</span>
-      <span class="badge" id="feedSourceBadge" style="color:#93c5fd;">XAUUSD</span>
-    </div>
-
-    <div class="grid-3">
-      <div class="stat"><small>Live Bid / Ask</small><strong id="liveQuote">— / —</strong></div>
-      <div class="stat"><small>Spread / M1 ATR</small><strong id="liveSpreadAtr">— pts</strong></div>
-      <div class="stat"><small>Live Bias /100</small><strong id="liveBiasPct">50%</strong></div>
-    </div>
-
-    <div class="signal-banner">
-      <div>
-        <div style="font-size:0.72rem; color:var(--muted);">Market Condition & Stream</div>
-        <strong id="liveMarketCond" style="font-size:0.92rem;">Connecting to live market feed...</strong>
-      </div>
-      <span class="signal-pill" id="liveSignalPill">SCANNING BUY & SELL</span>
-    </div>
-
-    <div class="feed-log" id="feedLog">
-      <div class="feed-row"><span style="color:var(--muted);">[trazonbot]</span><span>Ready — TradingView chart + bi-directional Buy/Sell scanner active.</span></div>
-    </div>
-  </div>
-
-  <!-- Remote EA Parameters -->
-  <div class="card">
-    <div class="card-title"><span>Scalper Parameters (Short & Profitable Bursts)</span></div>
-    <div class="grid-2">
-      <div>
-        <label>Active Direction Mode</label>
-        <select id="aiBias">
-          <option value="AUTO" selected>AUTO (ALL: BUY & SELL)</option>
-          <option value="BUY_ONLY">BUY ONLY</option>
-          <option value="SELL_ONLY">SELL ONLY</option>
-        </select>
-      </div>
-      <div>
-        <label>Lot Size</label>
-        <input type="number" id="lotSize" step="0.01" min="0.01" value="0.01" />
-      </div>
-      <div>
-        <label>Max Burst Orders</label>
-        <input type="number" id="maxBurst" min="1" max="50" value="5" />
-      </div>
-      <div>
-        <label>Instant Close Profit ($ USD)</label>
-        <input type="number" id="minProfitUSD" step="0.05" min="0.05" value="0.25" />
-      </div>
-    </div>
-
-    <button class="btn-green" onclick="saveControls(false)">Update trazonbot Parameters</button>
-  </div>
-
-  <!-- Connection Setup -->
-  <div class="card">
-    <div class="card-title"><span>API Configuration (Saved Locally)</span></div>
-    <label>Firebase Realtime DB Node URL</label>
-    <input type="text" id="fbUrl" placeholder="https://trazonbot-default-rtdb.asia-southeast1.firebasedatabase.app/trazon_bot" />
-    <label>Free Google AI Studio API Key (AQ. or AIza...)</label>
-    <input type="password" id="geminiKey" placeholder="AQ.Ab8R... or AIzaSy..." />
-    <button class="btn-outline" onclick="saveConfig()">Save Keys</button>
+    </section>
   </div>
 
   <script>
@@ -416,6 +702,7 @@
 
     let isBotRunning = true;
     let lastAIBullPct = 50;
+    let lastTradeSetupSummary = '';
     let uploadedImg = new Image();
     let base64Image = '';
     let mimeType = 'image/jpeg';
@@ -431,6 +718,7 @@
     let autoScanTimer = null;
     let latestLiveBid = 0;
     let latestLiveAsk = 0;
+    let tvRendered = false;
 
     // Register inline Service Worker for PWA installability
     if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
@@ -455,7 +743,7 @@
     window.addEventListener('appinstalled', () => {
       deferredInstallPrompt = null;
       $('installBanner').style.display = 'none';
-      appendFeedLog('App', 'trazonbot installed to Home Screen!', '#10b981');
+      appendFeedLog('App', 'trazonbot installed!', '#10b981');
     });
 
     async function triggerInstallApp() {
@@ -465,7 +753,24 @@
         if (choice.outcome === 'accepted') $('installBanner').style.display = 'none';
         deferredInstallPrompt = null;
       } else {
-        alert('Tap your browser menu (⋮ or Share) and choose "Add to Home screen" or "Install app".');
+        alert('To install trazonbot as an app: tap your browser menu (⋮ or Share) and choose "Add to Home screen" or "Install app".');
+      }
+    }
+
+    function showPage(pageId) {
+      document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      $(pageId).classList.add('active');
+
+      if (pageId === 'botPage') $('tabBot').classList.add('active');
+      else if (pageId === 'scannerPage') {
+        $('tabScanner').classList.add('active');
+        if (!tvRendered) {
+          renderTradingViewWidget();
+          tvRendered = true;
+        }
+      } else if (pageId === 'settingsPage') {
+        $('tabSettings').classList.add('active');
       }
     }
 
@@ -514,28 +819,83 @@
       }
     }
 
+    function updateStrategyUI(mode) {
+      const cleanMode = (mode === 'STACKING') ? 'STACKING' : 'FILTERED';
+      $('strategyMode').value = cleanMode;
+      if (cleanMode === 'STACKING') {
+        $('activeStratBadge').textContent = 'Stacking Mode';
+        $('activeStratBadge').style.color = 'var(--amber)';
+      } else {
+        $('activeStratBadge').textContent = 'Filter Mode';
+        $('activeStratBadge').style.color = '#93c5fd';
+      }
+    }
+
+    function onStrategySelectChange() {
+      const mode = $('strategyMode').value;
+      updateStrategyUI(mode);
+      saveControls(false);
+    }
+
     function getCleanFbUrl() {
       return $('fbUrl').value.trim().replace(/\/+$/, '');
+    }
+
+    function buildFbEndpoint(subPath = '') {
+      const base = getCleanFbUrl();
+      if (!base) return '';
+      const token = $('fbAuthToken').value.trim();
+      const suffix = subPath ? `${subPath}.json` : '.json';
+      return token ? `${base}${suffix}?auth=${encodeURIComponent(token)}` : `${base}${suffix}`;
     }
 
     function loadConfig() {
       const savedUrl = localStorage.getItem('fbUrl');
       $('fbUrl').value = savedUrl !== null ? savedUrl : DEFAULT_FB_URL;
       $('geminiKey').value = localStorage.getItem('geminiKey') || '';
-      const savedTv = localStorage.getItem('tvSymbolSelect') || 'OANDA:XAUUSD';
+      $('fbAuthToken').value = localStorage.getItem('fbAuthToken') || '';
+      $('geminiModelSelect').value = localStorage.getItem('geminiModelSelect') || 'auto';
+
+      const defaultSym = localStorage.getItem('defaultSymbolSetting') || 'OANDA:XAUUSD';
+      $('defaultSymbolSetting').value = defaultSym;
+      const savedTv = localStorage.getItem('tvSymbolSelect') || defaultSym;
       $('tvSymbolSelect').value = savedTv;
       const savedTf = localStorage.getItem('tfHint') || '5';
       $('tfHint').value = savedTf;
+
+      const savedStrat = localStorage.getItem('strategyMode') || 'FILTERED';
+      updateStrategyUI(savedStrat);
       updatePowerUI(true);
     }
 
     function saveConfig() {
       localStorage.setItem('fbUrl', getCleanFbUrl());
       localStorage.setItem('geminiKey', $('geminiKey').value.trim());
+      localStorage.setItem('fbAuthToken', $('fbAuthToken').value.trim());
+      localStorage.setItem('geminiModelSelect', $('geminiModelSelect').value);
+      localStorage.setItem('defaultSymbolSetting', $('defaultSymbolSetting').value);
       localStorage.setItem('tvSymbolSelect', $('tvSymbolSelect').value);
       localStorage.setItem('tfHint', $('tfHint').value);
-      appendFeedLog('Config', 'Saved Firebase & Gemini settings.', '#10b981');
+      appendFeedLog('Settings', 'Saved API keys & Firebase config locally.', '#10b981');
+      alert('Settings saved successfully!');
       pollTelemetry();
+    }
+
+    async function testFirebaseConnection() {
+      const url = buildFbEndpoint('');
+      if (!url) {
+        alert('Please enter your Firebase Realtime Database URL first.');
+        return;
+      }
+      try {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        setBadge('statusBadge', 'Firebase OK ✓', 'ok');
+        alert('Connected to Firebase Realtime Database successfully!');
+      } catch (err) {
+        setBadge('statusBadge', 'Sync Error', 'stopped');
+        alert('Firebase connection failed: ' + err.message);
+      }
     }
 
     function tvToBinanceStream(tvSym) {
@@ -601,7 +961,12 @@
       const tf = $('tfHint').value;
       localStorage.setItem('tvSymbolSelect', tvSym);
       localStorage.setItem('tfHint', tf);
-      renderTradingViewWidget();
+      if ($('scannerPage').classList.contains('active')) {
+        renderTradingViewWidget();
+        tvRendered = true;
+      } else {
+        tvRendered = false;
+      }
       const streamSym = tvToBinanceStream(tvSym);
       startPublicMarketFeed(streamSym);
     }
@@ -700,19 +1065,37 @@
       }
     }
 
+    async function forceStopAll() {
+      updatePowerUI(false);
+      const ok = await saveControls(true);
+      if (ok) appendFeedLog('FORCE STOP', 'All positions closing & bot halted!', '#ef4444');
+    }
+
     async function saveControls(forceClose = false) {
-      const base = getCleanFbUrl();
-      if (!base) {
-        alert('Enter your Firebase Realtime DB URL first.');
+      const endpoint = buildFbEndpoint('');
+      if (!endpoint) {
+        alert('Open Settings and enter your Firebase Realtime DB URL first.');
+        showPage('settingsPage');
         return false;
       }
+
+      // Enforce 0.01 default cap unless explicitly changed in controller
+      let parsedLot = parseFloat($('lotSize').value);
+      if (isNaN(parsedLot) || parsedLot < 0.01) parsedLot = 0.01;
+      if (parsedLot > 1.00) parsedLot = 1.00;
+      parsedLot = Math.round(parsedLot * 100) / 100;
+      $('lotSize').value = parsedLot.toFixed(2);
+
+      const strategy = $('strategyMode').value === 'STACKING' ? 'STACKING' : 'FILTERED';
+      localStorage.setItem('strategyMode', strategy);
 
       const payload = {
         bot: 'trazonbot',
         running: isBotRunning,
+        strategy: strategy,
         aiBias: $('aiBias').value,
         aiBullPct: lastAIBullPct,
-        lotSize: Math.max(0.01, parseFloat($('lotSize').value) || 0.01),
+        lotSize: parsedLot,
         maxBurst: Math.max(1, parseInt($('maxBurst').value, 10) || 5),
         minProfitUSD: Math.max(0.01, parseFloat($('minProfitUSD').value) || 0.25),
         forceCloseAll: Boolean(forceClose),
@@ -720,13 +1103,15 @@
       };
 
       try {
-        const res = await fetch(`${base}.json`, {
+        const res = await fetch(endpoint, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload)
         });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         setBadge('statusBadge', mt5IsFresh ? 'MT5 Live' : 'Synced ✓', 'ok');
+        const label = strategy === 'STACKING' ? 'Stacking Mode' : 'Filter Mode';
+        appendFeedLog('Sync', `${label} | Lot: ${parsedLot.toFixed(2)} | Running: ${isBotRunning}`, '#10b981');
         return true;
       } catch (err) {
         setBadge('statusBadge', 'Sync Error', 'stopped');
@@ -735,24 +1120,21 @@
       }
     }
 
-    async function panicClose() {
-      updatePowerUI(false);
-      const ok = await saveControls(true);
-      if (ok) appendFeedLog('Emergency', 'STOP + CLOSE ALL TRADES sent to MT5!', '#ef4444');
-    }
-
     async function applyBias(bias) {
       $('aiBias').value = bias;
       updatePowerUI(true);
       const ok = await saveControls(false);
-      if (ok) appendFeedLog('Mode Sync', `trazonbot STARTED in ${bias} mode`, '#3b82f6');
+      if (ok) {
+        appendFeedLog('Mode Sync', `trazonbot STARTED in ${bias} mode`, '#3b82f6');
+        showPage('botPage');
+      }
     }
 
     async function pollTelemetry() {
-      const base = getCleanFbUrl();
-      if (!base) return;
+      const endpoint = buildFbEndpoint('/telemetry');
+      if (!endpoint) return;
       try {
-        const res = await fetch(`${base}/telemetry.json`);
+        const res = await fetch(endpoint);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
         const now = Date.now();
@@ -767,6 +1149,7 @@
           setBadge('statusBadge', 'MT5 Live', 'ok');
 
           if (typeof data.running === 'boolean') updatePowerUI(data.running);
+          if (data.strategy) updateStrategyUI(data.strategy);
           if (data.symbol) $('feedSourceBadge').textContent = `${data.symbol} (MT5)`;
           if (data.bid !== undefined && data.ask !== undefined) {
             $('liveQuote').textContent = `${data.bid} / ${data.ask}`;
@@ -813,7 +1196,6 @@
       });
     }
 
-    // Escapes control characters & fixes unclosed strings/braces if Gemini returns malformed/truncated JSON
     function parseGeminiJson(rawText) {
       let cleaned = String(rawText || '')
         .replace(/```json|```/gi, '')
@@ -824,7 +1206,6 @@
         cleaned = cleaned.slice(startIdx);
       }
 
-      // Escape raw control characters inside double-quoted strings and close unterminated strings
       let fixed = '';
       let inString = false;
       let escaped = false;
@@ -871,7 +1252,6 @@
       if (inString) {
         fixed += '"';
       }
-      // Trim trailing comma before closing brackets/braces if present
       fixed = fixed.replace(/,\s*$/, '');
       while (bracketDepth > 0) {
         fixed += ']';
@@ -885,7 +1265,6 @@
       try {
         return JSON.parse(fixed);
       } catch (firstErr) {
-        // Fallback: escape unescaped inner double quotes inside string values
         const quoteRepaired = fixed.replace(
           /:\s*"([\s\S]*?)"(?=\s*[,}\]])/g,
           (_, inner) => ': "' + inner.replace(/"/g, '\\"') + '"'
@@ -923,7 +1302,8 @@
     async function runGeminiParts(parts, statusBtn, defaultLabel) {
       const key = $('geminiKey').value.trim();
       if (!key) {
-        alert('Add your free Google AI Studio API key in Configuration first.');
+        alert('Add your free Google AI Studio API key in Settings first.');
+        showPage('settingsPage');
         return;
       }
       setPipelineBusy(true);
@@ -932,13 +1312,18 @@
         statusBtn.textContent = 'AI Scanning Live Chart...';
       }
 
+      const pref = $('geminiModelSelect').value;
+      const modelsToTry = pref !== 'auto'
+        ? [pref, ...GEMINI_MODELS.filter(m => m !== pref)]
+        : GEMINI_MODELS;
+
       try {
         let raw = null;
-        let usedModel = GEMINI_MODELS[0];
+        let usedModel = modelsToTry[0];
         let lastErr = null;
 
-        for (let i = 0; i < GEMINI_MODELS.length; i++) {
-          const model = GEMINI_MODELS[i];
+        for (let i = 0; i < modelsToTry.length; i++) {
+          const model = modelsToTry[i];
           if (statusBtn && i > 0) statusBtn.textContent = `Retrying with ${model}...`;
           try {
             raw = await callGeminiWithRetry(key, parts, model, 1);
@@ -965,7 +1350,6 @@
       }
     }
 
-    // 1. ZERO-SCREENSHOT LIVE CANDLE + INDICATOR SCAN
     async function scanLiveMarketFeed() {
       const tvSym = $('tvSymbolSelect').value;
       const shortSym = tvToShortName(tvSym);
@@ -998,8 +1382,8 @@
         const recentLow = Math.min(...lows);
         const lastClose = candles[candles.length - 1].c;
 
-        const prompt = `You are an expert bi-directional scalping AI for ${shortSym} on timeframe ${tfMinutes}m.
-Analyze this LIVE real-time candlestick stream (last 30 candles, newest last) and return ONLY valid JSON (avoid unescaped double quotes inside text fields) evaluating BOTH BUY and SELL opportunities:
+        const prompt = `You are an expert institutional & scalping trade analyst for ${shortSym} on timeframe ${tfMinutes}m.
+Analyze this LIVE real-time candlestick stream (last 30 candles, newest last) and return ONLY valid JSON (avoid unescaped double quotes inside text fields) with a complete, high-precision trade setup (Entry, Stop Loss, all possible Take Profits TP1/TP2/TP3, and Win Probability out of 100):
 Current Price: ${lastClose}
 30-Bar High: ${recentHigh}, 30-Bar Low: ${recentLow}
 Live MT5 Bid/Ask: ${$('liveQuote').textContent}
@@ -1010,15 +1394,25 @@ Return this exact JSON schema:
   "instrument": "${shortSym}",
   "timeframe": "${tfMinutes}m",
   "marketType": "One of: Bullish Momentum, Bearish Momentum, Two-Way Range Scalp, Breakout / High Volatility, Pullback Setup",
-  "bullishPercent": 52,
-  "recommendedMode": "AUTO",
-  "structure": "Concise single-line read of both bullish and bearish short-term opportunities",
+  "bullishPercent": 68,
+  "recommendedMode": "BUY_ONLY or SELL_ONLY or AUTO",
+  "tradeSetup": {
+    "direction": "BUY or SELL",
+    "winProbability": 76,
+    "entry": "Exact numeric entry price near current price or pullback zone",
+    "stopLoss": "Exact numeric invalidation stop loss price",
+    "takeProfits": [
+      { "name": "TP1", "price": "Exact numeric price", "rr": "1:1.5", "note": "First scalp / liquidity target" },
+      { "name": "TP2", "price": "Exact numeric price", "rr": "1:2.5", "note": "Main swing / structure target" },
+      { "name": "TP3", "price": "Exact numeric price", "rr": "1:4.0", "note": "Extended runner target" }
+    ]
+  },
+  "structure": "Concise single-line summary of price action and setup trigger",
   "majorLevels": [
-    { "type": "RESISTANCE", "label": "Short Scalp Resistance", "price": "${recentHigh}", "yRatio": 0.2 },
-    { "type": "SUPPORT", "label": "Buy Scalp Support", "price": "${recentLow}", "yRatio": 0.8 }
+    { "type": "RESISTANCE", "label": "Key Resistance", "price": "${recentHigh}", "yRatio": 0.2 },
+    { "type": "SUPPORT", "label": "Key Support", "price": "${recentLow}", "yRatio": 0.8 }
   ],
-  "scalpingPlan": "Concise single-line plan for both long and short burst scalps",
-  "riskNote": "Concise single-line invalidation price or spread warning"
+  "riskNote": "Concise single-line invalidation or spread warning"
 }`;
 
         await runGeminiParts([{ text: prompt }], btn, '⚡ AI Scan Live Chart Now (No Screenshot)');
@@ -1029,10 +1423,9 @@ Return this exact JSON schema:
       }
     }
 
-    // 2. ZERO-FILE LIVE SCREEN CAPTURE SCAN (Captures live screen/tab directly into AI Vision)
     async function scanViaScreenCapture() {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
-        alert('Live screen capture is not supported by this mobile browser. Use "AI Scan Live Chart Now (No Screenshot)" above—it scans live market data directly with zero screenshots!');
+        alert('Live screen capture is not supported by this browser. Use "AI Scan Live Chart Now (No Screenshot)" above—it scans live market data directly with zero screenshots!');
         return;
       }
       const btn = $('screenCapBtn');
@@ -1070,14 +1463,12 @@ Return this exact JSON schema:
       }
     }
 
-    // 3. OPTIONAL FILE UPLOAD FALLBACK
     function handleFileSelect(e) {
       const file = e.target.files[0];
       if (!file) return;
       lastLevels = [];
       showOverlay = true;
       $('toggleLinesBtn').textContent = 'Hide Drawn Levels';
-      $('summaryBox').style.display = 'none';
       $('levelToggleRow').style.display = 'none';
 
       const reader = new FileReader();
@@ -1104,19 +1495,29 @@ Return this exact JSON schema:
     async function scanImageBase64(btn, defaultLabel) {
       const shortSym = tvToShortName($('tvSymbolSelect').value);
       const tf = $('tfHint').value;
-      const prompt = `Analyze this trading chart (${shortSym}, ${tf}m) and return ONLY valid JSON (avoid unescaped double quotes inside text fields) evaluating BOTH BUY and SELL short-term scalping opportunities:
+      const prompt = `Analyze this trading chart (${shortSym}, ${tf}m) and return ONLY valid JSON (avoid unescaped double quotes inside text fields) with a complete trade setup (Entry, Stop Loss, all possible Take Profits TP1/TP2/TP3, and Win Probability out of 100):
 {
   "instrument": "${shortSym}",
   "timeframe": "${tf}m",
   "marketType": "Trending Bullish | Trending Bearish | Two-Way Range | Breakout",
-  "bullishPercent": 50,
-  "recommendedMode": "AUTO",
-  "structure": "Concise single-line read of both long and short setups",
+  "bullishPercent": 65,
+  "recommendedMode": "BUY_ONLY or SELL_ONLY or AUTO",
+  "tradeSetup": {
+    "direction": "BUY or SELL",
+    "winProbability": 74,
+    "entry": "Exact price read from chart",
+    "stopLoss": "Exact invalidation price read from chart",
+    "takeProfits": [
+      { "name": "TP1", "price": "Price 1", "rr": "1:1.5", "note": "First scalp target" },
+      { "name": "TP2", "price": "Price 2", "rr": "1:2.5", "note": "Structure target" },
+      { "name": "TP3", "price": "Price 3", "rr": "1:4.0", "note": "Extended target" }
+    ]
+  },
+  "structure": "Concise single-line read of the setup",
   "majorLevels": [
     { "type": "RESISTANCE", "label": "Swing High / Supply", "price": "", "yRatio": 0.25 },
     { "type": "SUPPORT", "label": "Swing Low / Demand", "price": "", "yRatio": 0.75 }
   ],
-  "scalpingPlan": "Short, profitable burst entries for both buy and sell opportunities",
   "riskNote": "Invalidation level"
 }`;
       await runGeminiParts([
@@ -1146,9 +1547,9 @@ Return this exact JSON schema:
 
         let color = '#38bdf8';
         let dash = [8, 5];
-        if (type.includes('RES')) { color = '#ef4444'; dash = [10, 5]; }
-        else if (type.includes('SUP')) { color = '#10b981'; dash = [10, 5]; }
-        else if (type.includes('LIQ')) { color = '#f59e0b'; dash = [4, 4]; }
+        if (type.includes('RES') || type.includes('SL')) { color = '#ef4444'; dash = [10, 5]; }
+        else if (type.includes('SUP') || type.includes('TP')) { color = '#10b981'; dash = [10, 5]; }
+        else if (type.includes('LIQ') || type.includes('ENTRY')) { color = '#f59e0b'; dash = [4, 4]; }
 
         ctx.save();
         ctx.strokeStyle = color;
@@ -1191,6 +1592,18 @@ Return this exact JSON schema:
       drawChartWithLevels(lastLevels);
     }
 
+    function copyTradeSetup() {
+      if (!lastTradeSetupSummary) return;
+      navigator.clipboard.writeText(lastTradeSetupSummary).then(() => {
+        const btn = $('copySetupBtn');
+        const old = btn.textContent;
+        btn.textContent = '✓ Copied Trade Setup!';
+        setTimeout(() => { btn.textContent = old; }, 1800);
+      }).catch(() => {
+        alert(lastTradeSetupSummary);
+      });
+    }
+
     function renderScanResult(data, usedModel) {
       const symbol = (data.instrument || tvToShortName($('tvSymbolSelect').value)).toUpperCase();
       const marketType = data.marketType || 'Two-Way Scalp';
@@ -1211,6 +1624,55 @@ Return this exact JSON schema:
       $('bullPctText').textContent = `Buy Edge: ${bullPct}%`;
       $('bearPctText').textContent = `Sell Edge: ${bearPct}%`;
 
+      // Render Clear Trade Setup (Entry, Stop Loss, All Possible TPs & Win % / 100)
+      const setup = data.tradeSetup || {};
+      const dir = String(setup.direction || (bullPct >= 50 ? 'BUY' : 'SELL')).toUpperCase();
+      const winProb = Math.max(1, Math.min(99, Math.round(Number(setup.winProbability ?? Math.max(bullPct, bearPct)))));
+      const entryVal = setup.entry || 'Market Execution';
+      const slVal = setup.stopLoss || '—';
+      const tps = Array.isArray(setup.takeProfits) ? setup.takeProfits : [];
+
+      const dirPill = $('setupDirectionPill');
+      dirPill.textContent = `${dir} SETUP`;
+      dirPill.className = 'signal-pill ' + (dir.includes('SELL') ? 'sell' : 'buy');
+
+      const winBadge = $('setupWinProbBadge');
+      winBadge.textContent = `Win Probability: ${winProb} / 100 (${winProb}%)`;
+      winBadge.className = 'win-badge' + (winProb >= 70 ? '' : (winProb >= 55 ? ' mid' : ' low'));
+
+      $('setupEntry').textContent = entryVal;
+      $('setupSL').textContent = slVal;
+
+      const tpContainer = $('setupTPList');
+      tpContainer.innerHTML = '';
+      if (tps.length > 0) {
+        tps.forEach((tp, idx) => {
+          const name = tp.name || `TP${idx + 1}`;
+          const price = tp.price || '—';
+          const rr = tp.rr ? ` • ${tp.rr}` : '';
+          const note = tp.note ? ` — ${tp.note}` : '';
+          const row = document.createElement('div');
+          row.className = 'tp-row';
+          row.innerHTML = `
+            <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
+              <span class="tp-tag">${escapeHtml(name)}</span>
+              <span style="color:#cbd5e1; font-size:0.78rem;">${escapeHtml(tp.note || 'Target')}</span>
+            </div>
+            <div style="text-align:right;">
+              <strong style="color:#ffffff; font-size:0.94rem;">${escapeHtml(price)}</strong>
+              ${tp.rr ? `<small style="color:var(--green); display:block; font-size:0.7rem;">R:R ${escapeHtml(tp.rr)}</small>` : ''}
+            </div>
+          `;
+          tpContainer.appendChild(row);
+        });
+      } else {
+        tpContainer.innerHTML = '<div class="hint">No discrete TP targets returned for this scan.</div>';
+      }
+
+      const tpSummaryLines = tps.map((t, i) => `${t.name || 'TP' + (i + 1)}: ${t.price}${t.rr ? ' (' + t.rr + ')' : ''}`).join(' | ');
+      lastTradeSetupSummary = `${symbol} ${dir} SETUP | Win Rate: ${winProb}/100 | Entry: ${entryVal} | SL: ${slVal} | ${tpSummaryLines}`;
+      $('copySetupBtn').style.display = 'block';
+
       lastLevels = Array.isArray(data.majorLevels) ? data.majorLevels : [];
       if ($('canvasWrap').style.display === 'block') {
         drawChartWithLevels(lastLevels);
@@ -1218,7 +1680,7 @@ Return this exact JSON schema:
       }
 
       const listEl = $('levelList');
-      listEl.innerHTML = '<strong>Key Scalp Levels:</strong>';
+      listEl.innerHTML = '<strong>Key Structure Levels:</strong>';
       lastLevels.forEach(lvl => {
         const t = String(lvl.type || 'LEVEL').toUpperCase();
         const cls = t.includes('RES') ? 'res' : (t.includes('SUP') ? 'sup' : (t.includes('LIQ') ? 'liq' : ''));
@@ -1229,13 +1691,11 @@ Return this exact JSON schema:
       });
 
       const lines = [];
-      if (data.structure) lines.push(`Market Choices (Buy & Sell): ${data.structure}`);
-      if (data.scalpingPlan) lines.push(`Burst Scalp Plan: ${data.scalpingPlan}`);
+      if (data.structure) lines.push(`Setup Trigger: ${data.structure}`);
       if (data.riskNote) lines.push(`Risk Guard: ${data.riskNote}`);
       $('notesText').textContent = lines.join('\n\n');
 
-      $('summaryBox').style.display = 'block';
-      appendFeedLog('AI Live Scan', `${symbol} (${marketType}) — ${biasLabel} [${usedModel}]`, '#93c5fd');
+      appendFeedLog('AI Setup', `${symbol} ${dir} (${winProb}/100) • Entry ${entryVal} • SL ${slVal} [${usedModel}]`, dir.includes('SELL') ? '#ef4444' : '#10b981');
 
       if (getCleanFbUrl()) {
         saveControls(false);
@@ -1259,11 +1719,9 @@ Return this exact JSON schema:
     }
 
     loadConfig();
-    renderTradingViewWidget();
     startPublicMarketFeed(tvToBinanceStream($('tvSymbolSelect').value));
-    setInterval(pollTelemetry, 2000);
+    setInterval(pollTelemetry, 1500);
     pollTelemetry();
   </script>
 </body>
 </html>
-```
