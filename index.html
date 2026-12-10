@@ -238,6 +238,47 @@
       align-items: center;
     }
 
+    .filter-panel {
+      display: none;
+      margin-top: 10px;
+      padding: 11px 12px;
+      border-radius: 10px;
+      background: rgba(59, 130, 246, 0.08);
+      border: 1px solid rgba(59, 130, 246, 0.38);
+    }
+    .filter-panel-title {
+      font-size: 0.78rem;
+      font-weight: 800;
+      color: #93c5fd;
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .tf-switch-row {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 4px;
+    }
+    .tf-pill-btn {
+      margin-top: 0;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--card2);
+      color: var(--muted);
+      font-weight: 800;
+      font-size: 0.8rem;
+    }
+    .tf-pill-btn.active {
+      background: var(--blue);
+      border-color: var(--blue);
+      color: #ffffff;
+    }
+
     .best-setup-card {
       margin-top: 12px;
       padding: 11px 12px;
@@ -550,6 +591,64 @@
               </div>
             </div>
             <div class="hint">Aligns primary entries with AI bias &amp; candle impulse, opens fast counter-side guard scalps on pullbacks, and locks profit on opposing candles.</div>
+          </div>
+
+          <!-- Filter Mode Parameters (M1 / M5 + Sideways Two-Way Range/RSI/ADX) -->
+          <div class="filter-panel" id="filterPanel">
+            <div class="filter-panel-title">
+              <span>🎯 Filter Mode — Sideways Two-Way &amp; M1/M5</span>
+              <span id="filterActiveTfBadge" style="color:var(--green);">TF: M1</span>
+            </div>
+
+            <label style="margin-top:2px;">Filter Timeframe (Remote M1 / M5 Switch)</label>
+            <div class="tf-switch-row">
+              <button type="button" class="tf-pill-btn active" id="btnFilterTfM1" onclick="setFilterTimeframe('1')">1 Minute (M1)</button>
+              <button type="button" class="tf-pill-btn" id="btnFilterTfM5" onclick="setFilterTimeframe('5')">5 Minutes (M5)</button>
+            </div>
+            <select id="filterTimeframe" onchange="onFilterTimeframeChange()" style="display:none;">
+              <option value="1" selected>1</option>
+              <option value="5">5</option>
+            </select>
+
+            <div class="grid-3">
+              <div>
+                <label>Range Bars</label>
+                <input type="number" id="filterRangeBars" min="5" max="200" value="24" />
+              </div>
+              <div>
+                <label>Outer Zone %</label>
+                <input type="number" id="filterRangeZonePct" min="5" max="50" step="1" value="25" />
+              </div>
+              <div>
+                <label>Min Spacing (pts)</label>
+                <input type="number" id="filterMinSpacing" min="10" max="2000" step="10" value="100" />
+              </div>
+              <div>
+                <label>Buy RSI Max (&lt;=)</label>
+                <input type="number" id="filterBuyRsiMax" min="5" max="50" step="1" value="35" />
+              </div>
+              <div>
+                <label>Sell RSI Min (&gt;=)</label>
+                <input type="number" id="filterSellRsiMin" min="50" max="95" step="1" value="65" />
+              </div>
+              <div>
+                <label>Max ADX (Range)</label>
+                <input type="number" id="filterMaxAdx" min="10" max="60" step="1" value="28" />
+              </div>
+              <div>
+                <label>Basket TP ($)</label>
+                <input type="number" id="filterBasketTp" min="0.05" max="100" step="0.05" value="0.50" />
+              </div>
+              <div>
+                <label>Lock Arm ($)</label>
+                <input type="number" id="filterLockStart" min="0.05" max="100" step="0.05" value="0.35" />
+              </div>
+              <div>
+                <label>Lock Floor ($)</label>
+                <input type="number" id="filterLockFloor" min="0.01" max="100" step="0.05" value="0.18" />
+              </div>
+            </div>
+            <div class="hint">Trades two-way Buy/Sell bounces in outer range zones when RSI reaches extremes and ADX stays within range, switching live between <strong>M1</strong> and <strong>M5</strong>.</div>
           </div>
 
           <button class="btn-green" onclick="saveControls(false)">Sync Strategy &amp; Parameters to MT5</button>
@@ -1014,7 +1113,7 @@
     function normalizeStrategy(mode) {
       const m = String(mode || '').toUpperCase();
       if (m === 'STACKING') return 'STACKING';
-      if (m === 'FILTERED') return 'FILTERED';
+      if (m === 'FILTERED' || m === 'FILTER') return 'FILTERED';
       return 'MOMENTUM';
     }
 
@@ -1023,6 +1122,28 @@
       if (clean === 'STACKING') return 'Stacking Mode';
       if (clean === 'FILTERED') return 'Filter Mode';
       return 'Momentum Mode';
+    }
+
+    function updateFilterTfUI(tfVal) {
+      const cleanTf = String(tfVal) === '5' ? '5' : '1';
+      $('filterTimeframe').value = cleanTf;
+      $('btnFilterTfM1').classList.toggle('active', cleanTf === '1');
+      $('btnFilterTfM5').classList.toggle('active', cleanTf === '5');
+      $('filterActiveTfBadge').textContent = cleanTf === '5' ? 'TF: M5' : 'TF: M1';
+    }
+
+    function setFilterTimeframe(tfVal) {
+      lastControlChangeAt = Date.now();
+      updateFilterTfUI(tfVal);
+      localStorage.setItem('filterTimeframe', $('filterTimeframe').value);
+      saveControls(false);
+    }
+
+    function onFilterTimeframeChange() {
+      lastControlChangeAt = Date.now();
+      updateFilterTfUI($('filterTimeframe').value);
+      localStorage.setItem('filterTimeframe', $('filterTimeframe').value);
+      saveControls(false);
     }
 
     function updatePowerUI(running) {
@@ -1050,6 +1171,7 @@
       const badge = $('activeStratBadge');
       badge.textContent = getStrategyLabel(cleanMode);
       $('momentumPanel').style.display = cleanMode === 'MOMENTUM' ? 'block' : 'none';
+      $('filterPanel').style.display = cleanMode === 'FILTERED' ? 'block' : 'none';
       if (cleanMode === 'STACKING') badge.style.color = 'var(--amber)';
       else if (cleanMode === 'MOMENTUM') badge.style.color = 'var(--green)';
       else badge.style.color = '#93c5fd';
@@ -1127,6 +1249,8 @@
       const savedTf = localStorage.getItem('tfHint') || '5';
       $('tfHint').value = savedTf;
 
+      updateFilterTfUI(localStorage.getItem('filterTimeframe') || '1');
+
       const savedStrat = normalizeStrategy(localStorage.getItem('strategyMode') || 'MOMENTUM');
       updateStrategyUI(savedStrat);
       updatePowerUI(true);
@@ -1147,6 +1271,7 @@
       localStorage.setItem('defaultSymbolSetting', $('defaultSymbolSetting').value);
       localStorage.setItem('tvSymbolSelect', $('tvSymbolSelect').value);
       localStorage.setItem('tfHint', $('tfHint').value);
+      localStorage.setItem('filterTimeframe', $('filterTimeframe').value);
       appendFeedLog('Settings', 'Saved local MT5 config & scanner settings.', '#10b981');
       alert('Local settings saved!');
       pollTelemetry();
@@ -1437,16 +1562,38 @@
       const strategy = normalizeStrategy($('strategyMode').value);
       localStorage.setItem('strategyMode', strategy);
 
+      const filterTf = $('filterTimeframe').value === '5' ? '5' : '1';
+      const rangeBars = Math.max(5, parseInt($('filterRangeBars').value, 10) || 24);
+      const rangeZonePct = Math.max(5, Math.min(50, parseFloat($('filterRangeZonePct').value) || 25));
+      const buyRsiMax = Math.max(5, Math.min(50, parseFloat($('filterBuyRsiMax').value) || 35));
+      const sellRsiMin = Math.max(50, Math.min(95, parseFloat($('filterSellRsiMin').value) || 65));
+      const maxAdx = Math.max(5, parseFloat($('filterMaxAdx').value) || 28);
+      const minSpacingPts = Math.max(10, parseInt($('filterMinSpacing').value, 10) || 100);
+      const basketTpUsd = Math.max(0.05, parseFloat($('filterBasketTp').value) || 0.50);
+      const lockStartUsd = Math.max(0.05, parseFloat($('filterLockStart').value) || 0.35);
+      const lockFloorUsd = Math.max(0.01, parseFloat($('filterLockFloor').value) || 0.18);
+
       const ctrlPayload = {
         enabled: isBotRunning,
         forceStop: Boolean(forceClose),
         strategy: strategy,
+        timeframe: filterTf,
+        tf: filterTf,
         aiBias: $('aiBias').value,
         lotSize: parsedLot,
         maxBurst: Math.max(1, parseInt($('maxBurst').value, 10) || 4),
         minProfitUSD: Math.max(0.01, parseFloat($('minProfitUSD').value) || 0.25),
         counterScalpProfit: Math.max(0.05, parseFloat($('counterScalpProfit').value) || 0.12),
         maxHoldSeconds: Math.max(15, parseInt($('maxHoldSec').value, 10) || 90),
+        filterRangeBars: rangeBars,
+        filterRangeZonePct: rangeZonePct,
+        filterBuyRsiMax: buyRsiMax,
+        filterSellRsiMin: sellRsiMin,
+        filterMaxAdx: maxAdx,
+        filterMinSpacingPoints: minSpacingPts,
+        filterBasketProfitUSD: basketTpUsd,
+        filterLockStartUSD: lockStartUsd,
+        filterLockFloorUSD: lockFloorUsd,
         updatedAt: Date.now()
       };
 
@@ -1456,6 +1603,7 @@
         enabled: isBotRunning,
         forceStop: Boolean(forceClose),
         strategy: strategy,
+        timeframe: filterTf,
         aiBias: $('aiBias').value,
         aiBullPct: lastAIBullPct,
         lotSize: parsedLot,
@@ -1479,7 +1627,8 @@
         if (!rootRes.ok) throw new Error(`Root HTTP ${rootRes.status}`);
 
         setBadge('statusBadge', mt5IsFresh ? 'MT5 Live' : 'Synced ✓', 'ok');
-        appendFeedLog('Sync', `${getStrategyLabel(strategy)} | Lot: ${parsedLot.toFixed(2)} | Running: ${isBotRunning}`, '#10b981');
+        const extra = strategy === 'FILTERED' ? ` | TF: M${filterTf}` : '';
+        appendFeedLog('Sync', `${getStrategyLabel(strategy)}${extra} | Lot: ${parsedLot.toFixed(2)} | Running: ${isBotRunning}`, '#10b981');
         return true;
       } catch (err) {
         setBadge('statusBadge', 'Sync Error', 'stopped');
@@ -1537,6 +1686,10 @@
               updatePowerUI(data.enabled && !data.forceStop);
             }
             if (data.mode || data.strategy) updateStrategyUI(data.mode || data.strategy);
+            if (data.timeframe) {
+              const tfUpper = String(data.timeframe).toUpperCase();
+              updateFilterTfUI(tfUpper.includes('5') ? '5' : '1');
+            }
           }
 
           if (data.symbol) $('feedSourceBadge').textContent = `${data.symbol} (MT5)`;
@@ -1563,8 +1716,9 @@
           $('liveBiasPct').textContent = bullPct >= 50 ? `${Math.round(bullPct)}% BUY` : `${Math.round(100 - bullPct)}% SELL`;
           $('liveBiasPct').style.color = bullPct >= 55 ? 'var(--green)' : (bullPct <= 45 ? 'var(--red)' : 'var(--amber)');
 
+          const tfSuffix = data.timeframe ? ` • ${data.timeframe}` : '';
           const derivedCond = data.marketState
-            || `${data.symbol || 'MT5'} • ${data.mode || data.strategy || 'ACTIVE'} (Buy ${data.buyScore ?? '—'} / Sell ${data.sellScore ?? '—'})`;
+            || `${data.symbol || 'MT5'} • ${data.mode || data.strategy || 'ACTIVE'}${tfSuffix} (Buy ${data.buyScore ?? '—'} / Sell ${data.sellScore ?? '—'})`;
           $('liveMarketCond').textContent = derivedCond;
 
           const derivedSignal = data.liveSignal
